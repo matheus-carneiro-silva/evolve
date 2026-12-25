@@ -10,7 +10,7 @@ export const BALANCE = {
   /** Faixa junto da borda em que a correnteza empurra de volta, como fração do raio do mapa. */
   borderBand: 0.1,
   /** Crescimento total para chegar aos níveis 2, 3, 4 e 5. */
-  levelThresholds: [25, 60, 105, 160],
+  levelThresholds: [50, 150, 310, 540],
   engulfRatio: 0.55,
   fullYieldRatio: 0.15,
   minYield: 0.05,
@@ -35,7 +35,7 @@ export const BALANCE = {
   maxCreatures: 60,
   maxFoods: 250,
   openWaterCreatures: 10,
-  openWaterFoods: 70,
+  openWaterFoods: 45,
   /** Começo tranquilo: tempo até o primeiro gigante, a cada vez que se abre o jogo. */
   giantGraceSeconds: 40,
   /** Densidade de comida na fartura em relação à água aberta. */

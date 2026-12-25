@@ -30,7 +30,7 @@ export async function hold(page: Page, fx: number, fy: number, ms: number) {
 export async function growTo(page: Page, level: number) {
   await page.evaluate(() => {
     const w = window.__evolve.world()
-    w.state.growth = 24
+    w.state.growth = 49
     for (let i = 0; i < 4; i++)
       w.foods.push({ id: 90000 + i, kind: 'carne', pos: { ...w.player.pos, x: w.player.pos.x + 0.5 }, radius: 0.5, source: null })
   })

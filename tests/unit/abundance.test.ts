@@ -34,7 +34,7 @@ test.each([1, 3, 5])('no nível %i a comida é de 5 a 8 vezes mais densa que em 
   const inside = w.foods.filter((f) => f.source === 'a1')
   for (const f of inside) expect(dist(f.pos, A1)).toBeLessThanOrEqual(core)
   const dense = inside.length / (Math.PI * core ** 2)
-  const open = 70 / (Math.PI * (2.6 * view) ** 2)
+  const open = 45 / (Math.PI * (2.6 * view) ** 2)
   expect(dense / open).toBeGreaterThan(5)
   expect(dense / open).toBeLessThan(8)
 })

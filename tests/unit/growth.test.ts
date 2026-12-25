@@ -8,8 +8,8 @@ test('raio e velocidade seguem a tabela do techspec', () => {
   expect(baseSpeed(1.9208)).toBeCloseTo(12.8, 1)
 })
 
-test('níveis sobem em 25, 60, 105 e 160, e param no 5', () => {
-  expect([0, 24, 25, 60, 105, 159, 160, 9999].map(levelForGrowth)).toEqual([1, 1, 2, 3, 4, 4, 5, 5])
+test('níveis sobem em 50, 150, 310 e 540, e param no 5', () => {
+  expect([0, 49, 50, 150, 310, 539, 540, 9999].map(levelForGrowth)).toEqual([1, 1, 2, 3, 4, 4, 5, 5])
 })
 
 test('comida rende por inteiro a partir de 15% do raio, e pelo menos 5%', () => {

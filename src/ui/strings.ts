@@ -31,4 +31,26 @@ export const TEXT = {
   noWebgl: 'Este aparelho não conseguiu abrir o 3D do jogo. Tente atualizar o navegador.',
   endOfVersion: 'Nível 5! Por enquanto a jornada vai até aqui. Continue nadando à vontade.',
   eaten: 'Você virou lanche',
+  benchLight: 'Testar modo leve',
+  benchPretty: 'Testar modo bonito',
+  bench: (m: {
+    light: boolean
+    fps: number
+    worst: number
+    calls: number
+    triangles: number
+    creatures: number
+    foods: number
+    screen: string
+  }) =>
+    [
+      m.light ? 'Modo leve' : 'Modo bonito',
+      `Média: ${m.fps} quadros/s`,
+      `Pior 1%: ${m.worst} quadros/s`,
+      `Criaturas: ${m.creatures}`,
+      `Comidas: ${m.foods}`,
+      `Chamadas: ${m.calls}`,
+      `Triângulos: ${m.triangles.toLocaleString('pt-BR')}`,
+      `Tela: ${m.screen}`,
+    ].join('\n'),
 }

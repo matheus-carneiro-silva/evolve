@@ -1,6 +1,7 @@
 import '@fontsource/baloo-2/latin-500.css'
 import '@fontsource/baloo-2/latin-700.css'
 import './ui/style.css'
+import { runBench } from './bench'
 import { GOTA } from './content/maps/gota'
 import { STARTER_BODY } from './core/body'
 import { FixedClock } from './core/clock'
@@ -41,6 +42,13 @@ async function start() {
     return
   }
   renderer.setReducedMotion(settings.reducedMotion)
+  const fit = () => renderer.resize(innerWidth, innerHeight, devicePixelRatio)
+  addEventListener('resize', fit)
+  fit()
+  if (new URLSearchParams(location.search).get('cena') === 'fartura') {
+    runBench(root, renderer, settings.light ? 'leve' : 'bonito')
+    return
+  }
 
   let screen: Screen = 'inicio'
   let world = freshWorld()
@@ -156,9 +164,6 @@ async function start() {
     ability: false,
   })
 
-  const fit = () => renderer.resize(innerWidth, innerHeight, devicePixelRatio)
-  addEventListener('resize', fit)
-  fit()
   addEventListener('keydown', (e) => {
     if (e.code !== 'Escape') return
     if (screen === 'jogo') pause()

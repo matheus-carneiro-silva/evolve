@@ -37,7 +37,7 @@ test('a cauda e o lado do corpo não comem', () => {
 })
 
 test('passar de dois limiares numa mordida sobe dois níveis, em ordem', () => {
-  const w = withFood('carne', { x: 0.7, y: 0 }, 59)
+  const w = withFood('carne', { x: 0.7, y: 0 }, 149)
   w.state.level = 1
   expect(run(w, 1 / 60).filter((e) => e.type === 'levelUp')).toEqual([
     { type: 'levelUp', level: 2 },
@@ -47,7 +47,7 @@ test('passar de dois limiares numa mordida sobe dois níveis, em ordem', () => {
 })
 
 test('o corpo cresce aos poucos e chega ao tamanho novo em 1,5 s', () => {
-  const w = withFood('carne', { x: 0.7, y: 0 }, 24)
+  const w = withFood('carne', { x: 0.7, y: 0 }, 49)
   run(w, 0.1)
   expect(w.player.radius).toBeLessThan(0.65)
   run(w, 1.4)

@@ -228,3 +228,21 @@ button.quiet {
     transition: none !important;
   }
 }
+
+.bench {
+  position: fixed;
+  top: calc(12px + env(safe-area-inset-top));
+  left: calc(12px + env(safe-area-inset-left));
+  margin: 0;
+  padding: 12px 16px;
+  border-radius: 16px;
+  background: #04343ad9;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.bench-toggle {
+  position: fixed;
+  right: calc(16px + env(safe-area-inset-right));
+  bottom: calc(16px + env(safe-area-inset-bottom));
+}

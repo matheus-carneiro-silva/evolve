@@ -64,10 +64,12 @@ function crowdPoint(world: World, hidden: number): Vec2 | null {
 }
 
 function spawnCreature(world: World, view: number) {
-  if (world.npcs.length >= spawnTarget(world)) return
   const giant =
     world.tick >= BALANCE.giantGraceSeconds * STEPS_PER_SECOND &&
     !world.npcs.some((c) => SPECIES[c.species].role === 'gigante')
+  // O gigante tem lugar garantido, mesmo com a água cheia de presas.
+  const room = giant ? BALANCE.maxCreatures : spawnTarget(world)
+  if (world.npcs.length >= room) return
   const [species, radius] = giant ? (['bocarra', SPECIES.bocarra.radius[0]] as const) : pickPrey(world)
   const hidden = view * 1.05 + radius * 1.3
   const at =

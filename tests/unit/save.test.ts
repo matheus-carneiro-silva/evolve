@@ -110,7 +110,7 @@ test.each([
 
 test('mudança de equilíbrio não invalida o jogo nem tira nível de ninguém', () => {
   expect(migrate(sample(30, 5)).player.level).toBe(5)
-  expect(migrate(sample(110, 2)).player.level).toBe(4)
+  expect(migrate(sample(320, 2)).player.level).toBe(4)
 })
 
 test('gravar por cima de algo ilegível guarda o original à parte', async () => {
