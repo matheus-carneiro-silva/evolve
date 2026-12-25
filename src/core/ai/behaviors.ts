@@ -1,8 +1,10 @@
 import { BALANCE } from '../../content/balance'
 import { SPECIES } from '../../content/species'
+import { scentOf } from '../abundance'
 import { DT, STEPS_PER_SECOND } from '../clock'
 import { between } from '../rng'
 import type { AiState, Npc, Vec2, World } from '../types'
+import { dist } from '../vec'
 import { nearestAlga, nearestPrey, nearestThreat } from './perception'
 
 const THINK_EVERY = 6
@@ -46,10 +48,19 @@ function desire(world: World, c: Npc): [AiState, Vec2 | null] {
       return ['passear', null]
     }
     const prey = nearestPrey(world, c)
-    return prey ? ['cacar', { ...prey.pos }] : ['passear', null]
+    if (prey) return ['cacar', { ...prey.pos }]
+    return followScent(world, c)
   }
-  const alga = c.mind.hunger > 0.3 ? nearestAlga(world, c) : null
-  return alga ? ['comer', { ...alga.pos }] : ['passear', null]
+  if (c.mind.hunger <= 0.3) return ['passear', null]
+  const alga = nearestAlga(world, c)
+  return alga ? ['comer', { ...alga.pos }] : followScent(world, c)
+}
+
+/** Nada até a fartura mais próxima; já dentro dela, passeia. */
+function followScent(world: World, c: Npc): [AiState, Vec2 | null] {
+  const spot = scentOf(world, c.pos)
+  if (!spot || dist(spot.at, c.pos) < spot.radius * 0.6) return ['passear', null]
+  return ['fartura', { ...spot.at }]
 }
 
 function enter(world: World, c: Npc, state: AiState) {

@@ -1,13 +1,20 @@
 import { BALANCE } from '../content/balance'
 import { SPECIES } from '../content/species'
+import { coreRadius, isFull, presence } from './abundance'
 import { viewRadius } from './growth'
 import { between, nextFloat } from './rng'
-import type { Npc, SpeciesId, Vec2, World } from './types'
+import type { AbundanceDef, Npc, SpeciesId, Vec2, World } from './types'
 import { clamp, dist } from './vec'
 import { makeCreature } from './world'
 
-/** Quantas criaturas manter em volta do jogador. */
-export const spawnTarget = (_world: World) => BALANCE.openWaterCreatures
+/** Quantas criaturas manter em volta do jogador: mais gente perto de uma fartura. */
+export function spawnTarget(world: World): number {
+  const extra = world.map.abundances.reduce(
+    (sum, spot) => sum + (spot.crowd - 1) * BALANCE.openWaterCreatures * presence(world, spot),
+    0,
+  )
+  return Math.min(BALANCE.maxCreatures, Math.round(BALANCE.openWaterCreatures + extra))
+}
 
 export function makeNpc(world: World, species: SpeciesId, at: Vec2, radius: number, angle = 0): Npc {
   return {
@@ -28,22 +35,41 @@ export function updateSpawns(world: World) {
   spawnFood(world, view)
 }
 
-/** Ponto sorteado por área num anel em volta do jogador, dentro do mapa. */
+const insideMap = (world: World, p: Vec2) => Math.hypot(p.x, p.y) < world.map.radius * 0.95
+
+/** Ponto a uma distância de min a max do centro; `spread` 0,5 espalha por igual na área. */
+function pointAround(world: World, center: Vec2, min: number, max: number, spread = 0.5): Vec2 {
+  const t = nextFloat(world.rng)
+  const r = spread === 0.5 ? Math.sqrt(min * min + t * (max * max - min * min)) : min + t * (max - min)
+  const a = between(world.rng, 0, 2 * Math.PI)
+  return { x: center.x + Math.cos(a) * r, y: center.y + Math.sin(a) * r }
+}
+
+/** Ponto num anel em volta do jogador, dentro do mapa. */
 function ringPoint(world: World, min: number, max: number): Vec2 | null {
   for (let i = 0; i < 6; i++) {
-    const r = Math.sqrt(between(world.rng, min * min, max * max))
-    const a = between(world.rng, 0, 2 * Math.PI)
-    const p = { x: world.player.pos.x + Math.cos(a) * r, y: world.player.pos.y + Math.sin(a) * r }
-    if (Math.hypot(p.x, p.y) < world.map.radius * 0.95) return p
+    const p = pointAround(world, world.player.pos, min, max)
+    if (insideMap(world, p)) return p
   }
   return null
 }
 
+/** Ponto na fartura, desde que fora da tela. */
+function crowdPoint(world: World, hidden: number): Vec2 | null {
+  const spot = world.map.abundances.find((a) => presence(world, a) > 0)
+  if (!spot || nextFloat(world.rng) > 0.6) return null
+  const p = pointAround(world, spot.at, 0, spot.radius)
+  return dist(p, world.player.pos) > hidden ? p : null
+}
+
 function spawnCreature(world: World, view: number) {
-  if (world.npcs.length >= Math.min(BALANCE.maxCreatures, spawnTarget(world))) return
+  if (world.npcs.length >= spawnTarget(world)) return
   const giant = !world.npcs.some((c) => SPECIES[c.species].role === 'gigante')
   const [species, radius] = giant ? (['bocarra', SPECIES.bocarra.radius[0]] as const) : pickPrey(world)
-  const at = ringPoint(world, view * 1.05 + radius * 1.3, Math.max(view * BALANCE.spawnViews, view + radius * 3))
+  const hidden = view * 1.05 + radius * 1.3
+  const at =
+    (giant ? null : crowdPoint(world, hidden)) ??
+    ringPoint(world, hidden, Math.max(view * BALANCE.spawnViews, view + radius * 3))
   if (!at || world.map.nests.some((n) => giant && dist(n.at, at) < n.radius + radius * 2)) return
   world.npcs.push(makeNpc(world, species, at, radius, between(world.rng, -Math.PI, Math.PI)))
 }
@@ -59,20 +85,47 @@ function pickPrey(world: World): readonly [SpeciesId, number] {
   return [species.id, clamp(wanted, ...species.radius)]
 }
 
+function addAlga(world: World, pos: Vec2, source: string | null) {
+  if (world.foods.length >= BALANCE.maxFoods) return
+  const radius = between(world.rng, ...BALANCE.algaRadius)
+  world.foods.push({ id: world.nextId++, kind: 'alga', pos, radius, source })
+}
+
 function spawnFood(world: World, view: number) {
-  const missing = Math.min(BALANCE.maxFoods, BALANCE.openWaterFoods) - world.foods.length
+  const loose = world.foods.filter((f) => f.source === null).length
+  const missing = BALANCE.openWaterFoods - loose
   // No começo, enche também a área visível; depois, só fora da tela.
   const first = world.tick === 0
   const min = first ? world.player.radius * 3 : view * 1.05
   for (let i = 0; i < (first ? missing : Math.min(missing, 3)); i++) {
-    const pos = ringPoint(world, min, view * BALANCE.spawnViews)
-    if (pos)
-      world.foods.push({
-        id: world.nextId++,
-        kind: 'alga',
-        pos,
-        radius: between(world.rng, ...BALANCE.algaRadius),
-        source: null,
-      })
+    const pos = crumbPoint(world, view) ?? ringPoint(world, min, view * BALANCE.spawnViews)
+    if (pos) addAlga(world, pos, null)
+  }
+  for (const spot of world.map.abundances) fillAbundance(world, spot, view)
+}
+
+/** Migalha perto de uma fartura, mais comum quanto mais perto dela. */
+function crumbPoint(world: World, view: number): Vec2 | null {
+  const spot = world.map.abundances.find((a) => isFull(world, a) && presence(world, a) > 0)
+  if (!spot || nextFloat(world.rng) > BALANCE.crumbShare) return null
+  const p = pointAround(world, spot.at, spot.radius, spot.radius * BALANCE.abundanceScent, 1)
+  const d = dist(p, world.player.pos)
+  return insideMap(world, p) && d > view * 1.05 && d < view * BALANCE.spawnViews ? p : null
+}
+
+/** Mantém o miolo da fartura cheio. À vista do jogador, brota devagar. */
+function fillAbundance(world: World, spot: AbundanceDef, view: number) {
+  if (!isFull(world, spot) || presence(world, spot) === 0) return
+  const core = coreRadius(spot, view)
+  const openDensity = BALANCE.openWaterFoods / (view * BALANCE.spawnViews) ** 2
+  const stock = world.abundances.find((a) => a.id === spot.id)!.stock
+  const wanted = Math.min(stock, Math.round(openDensity * BALANCE.abundanceDensity * core ** 2))
+  let missing = wanted - world.foods.filter((f) => f.source === spot.id).length
+  for (let i = 0; i < 6 && missing > 0; i++) {
+    const p = pointAround(world, spot.at, 0, core)
+    const visible = dist(p, world.player.pos) < view * 1.05
+    if (visible && world.tick % 30 !== 0 && world.tick > 0) continue
+    addAlga(world, p, spot.id)
+    missing--
   }
 }

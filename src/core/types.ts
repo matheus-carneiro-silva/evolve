@@ -73,7 +73,7 @@ export interface Creature {
   alive: boolean
 }
 
-export type AiState = 'passear' | 'comer' | 'cacar' | 'fugir'
+export type AiState = 'passear' | 'comer' | 'fartura' | 'cacar' | 'fugir'
 
 export interface Mind {
   state: AiState
@@ -85,6 +85,15 @@ export interface Mind {
   hunger: number
   /** Passo até o qual o caçador descansa. */
   tiredUntil: number
+}
+
+export interface AbundanceState {
+  id: string
+  /** Pedaços que ainda restam, contando os que já estão na água. */
+  stock: number
+  phase: 'cheio' | 'esgotado'
+  /** Segundos seguidos com o jogador longe. */
+  awayFor: number
 }
 
 export type Npc = Creature & { species: SpeciesId; mind: Mind }
@@ -121,6 +130,7 @@ export interface World {
   npcs: Npc[]
   state: PlayerState
   foods: Food[]
+  abundances: AbundanceState[]
   creatureGrid: Grid<Creature>
   foodGrid: Grid<Food>
   /** Repõe criaturas e comida em volta do jogador. */

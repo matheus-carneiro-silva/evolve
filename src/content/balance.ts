@@ -33,6 +33,16 @@ export const BALANCE = {
   maxFoods: 250,
   openWaterCreatures: 10,
   openWaterFoods: 70,
+  /** Densidade de comida na fartura em relação à água aberta. */
+  abundanceDensity: 6.5,
+  /** A comida se concentra no miolo do ponto, até este múltiplo da tela. */
+  abundanceCoreViews: 1.2,
+  /** Abaixo desta fração do estoque, o ponto se esgota. */
+  abundanceEmpty: 0.1,
+  /** Até quantos raios do ponto chegam as migalhas e o cheiro. */
+  abundanceScent: 3,
+  /** Parte da comida solta que cai como migalha quando há um ponto perto. */
+  crumbShare: 0.35,
   algaRadius: [0.15, 0.3] as [number, number],
   /** Tamanho das presas novas em relação ao jogador. */
   preyRatio: [0.3, 0.5] as [number, number],

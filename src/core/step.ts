@@ -1,4 +1,5 @@
 import { SPECIES } from '../content/species'
+import { updateAbundance } from './abundance'
 import { think } from './ai/behaviors'
 import { resolveContacts } from './contact'
 import { feedEveryone, resizePlayer } from './feeding'
@@ -12,6 +13,7 @@ import type { GameEvent, Intent, World } from './types'
 export function step(world: World, intent: Intent): GameEvent[] {
   const events: GameEvent[] = []
   const { player, map } = world
+  updateAbundance(world)
   updateSpawns(world)
   for (const c of [player, ...world.npcs]) {
     c.prev = { ...c.pos }

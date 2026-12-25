@@ -33,6 +33,7 @@ export function createWorld(map: MapDef, player: PlayerState, seed: number): Wor
     state: { ...player },
     npcs: [],
     foods: [],
+    abundances: map.abundances.map((a) => ({ id: a.id, stock: a.capacity, phase: 'cheio', awayFor: 0 })),
     creatureGrid: new Grid(4),
     foodGrid: new Grid(4),
     spawning: true,
