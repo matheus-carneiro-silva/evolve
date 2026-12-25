@@ -387,6 +387,9 @@ button.quiet {
 .editor .bag-actions button {
   font-size: 15px;
 }
+.editor .bag-actions .icon[aria-pressed='true']:not(:focus-visible) {
+  outline: 0;
+}
 .editor .bag-actions .icon {
   background: none;
   color: var(--sun);
@@ -407,9 +410,6 @@ button.quiet {
   position: absolute;
   width: 100%;
   height: 100%;
-}
-.tree-world {
-  --line: 0.07px;
 }
 .tree-world text {
   font-size: 0.32px;
@@ -458,7 +458,7 @@ button.quiet {
 .tree-world .far text {
   opacity: 0.7;
 }
-.tree-world .own {
+.tree-world g.own {
   color: #06262c;
 }
 .tree-world .own path {
@@ -492,6 +492,10 @@ button.quiet {
   min-height: 142px;
   padding: 10px 16px;
   line-height: 1.25;
+}
+.tree-card span {
+  color: var(--hue);
+  font-weight: 700;
 }
 .tree-actions {
   display: flex;

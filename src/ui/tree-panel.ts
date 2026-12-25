@@ -48,7 +48,7 @@ function outline(region: Trait, r: number): string {
 }
 const RADIUS: Record<TreeNode['kind'], number> = { pequeno: 0.3, notavel: 0.42, mutacao: 0.48 }
 const ICON: Record<StatId, string> = { velocidade: '»', giro: '↻', visao: '◉', rendimento: '✚', alcance: '◡', duracaoJato: '≋', recargaJato: '≋' }
-const REGION_AT: Record<Trait, Vec2> = { membrana: { x: 0, y: -10.1 }, motilidade: { x: 8.4, y: 6.3 }, nucleo: { x: -8.4, y: 6.3 } }
+const REGION_AT: Record<Trait, Vec2> = { membrana: { x: 0, y: -10.1 }, motilidade: { x: 7.4, y: 8.4 }, nucleo: { x: -7.4, y: 8.4 } }
 
 function icon({ kind, later, effects: [e] }: TreeNode): string {
   if (later) return '·'
@@ -245,7 +245,7 @@ export function createTreePanel(on: TreeActions) {
     if (!n) {
       const traits = Object.entries(traitsOf(state.tree)) as [Trait, number][]
       return [
-        h('p', {}, traits.map(([t, v]) => `${TEXT.traits[t]} ${v}`).join(' · ')),
+        h('p', {}, ...traits.flatMap(([t, v], i) => [i ? ' · ' : '', h('span', { className: t }, `${TEXT.traits[t]} ${v}`)])),
         h('p', {}, TEXT.treeHelp),
         ...(state.tree.length ? [h('div', { className: 'tree-actions' }, act(TEXT.resetTree, on.reset))] : []),
       ]

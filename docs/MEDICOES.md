@@ -1,0 +1,8 @@
+# Medições e testes no celular
+
+| Data | Versão | Como | Resultado |
+|---|---|---|---|
+| 25/12/2026 | Etapa 1 | Celular do dono | 120 quadros por segundo |
+| 25/12/2026 | Etapa 2, com joystick e par | Celular do dono | Aprovada ("tá ótimo"); faltava a árvore |
+| 25/12/2026 | Etapa 3 | Robôs, três bocas e cinco sementes cada | Nível 5 entre 8 e 20 minutos na mediana, com 10 a 17 passivas |
+| | Etapa 3 | Celular do dono | A fazer: achar uma peça, ver o que falta, comprar o caminho e usar |

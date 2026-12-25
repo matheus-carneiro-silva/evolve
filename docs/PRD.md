@@ -215,7 +215,7 @@ Inspirada na árvore de passivas do Path of Exile. O editor define **o que você
 - **Preço:** cada passiva custa mais que a anterior. Notáveis e mutações têm um custo extra. **(P)**
 - **Desfazer devolve todo o DNA**, sempre que o editor abrir. Se uma peça em uso perder o requisito, o editor avisa e pede a troca antes de sair; ela nunca some.
 - **No celular:** arrastar e aproximar com dois dedos. Tocar num nó distante mostra o caminho e o custo total antes de comprar.
-- A árvore começa a aparecer depois da primeira peça com requisito, para não assustar no começo **(P)**.
+- A árvore fica sempre à vista, numa aba do editor, e uma dica avisa quando há DNA para a primeira passiva.
 
 ## 8. Dificuldade e morte
 

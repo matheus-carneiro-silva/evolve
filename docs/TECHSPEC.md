@@ -178,7 +178,7 @@ interface Item { uid: number; part: PartId
 - **Requisito extra:** mutante pede +2 na característica principal da peça; aberrante pede +4 nela, mais 3 em outra quando o bônus muda o comportamento. O espinho, que não pede nada, segue a mesma conta a partir de zero.
 - **Nome e aparência:** o bônus entra no nome ("Espinho afiado"). Mutante tem ponta clara e aberrante tem veios que pulsam; na bolsa, cada tipo tem também um símbolo.
 - **Bolsa:** 40 lugares. Peças em uso não ocupam lugar. Tirar uma peça do corpo sempre funciona, mesmo com a bolsa cheia; só não dá para pegar peças novas até abrir espaço. A peça não pega continua na água.
-- **Virar DNA:** comum 3, mutante 8, aberrante 20. Pede confirmação, porque não tem volta. Peça em uso, favorita ou `keep` é recusada.
+- **Virar DNA:** comum 3, mutante 8, aberrante 20. Faz parte do rascunho do editor: dá para desfazer até tocar em Pronto. Peça em uso, favorita ou `keep` é recusada.
 
 ### Peças soltas em combate
 
@@ -325,11 +325,11 @@ O jogo sugere o modo leve se a média ficar abaixo de 40 quadros por 5 s, uma ve
 - Usa a mesma cena e a mesma malha do jogo, com câmera fixa de cima. Bandeja, barras e botões são HTML.
 - **Arrastar:** a peça aparece 48 px acima do dedo, para não ficar escondida, e encaixa no ponto válido mais próximo. Solta fora do corpo, é removida.
 - **Peça selecionada:** alças de girar e aumentar com área de toque de pelo menos 44 px, mais botões de − e + como alternativa.
-- **Histórico:** lista de rascunhos completos, até 50. Virar DNA fica fora dele. Desfazer é trocar de item.
+- **Histórico:** lista de rascunhos completos, até 50. Cada rascunho tem corpo, árvore e peças a virar DNA. Desfazer é trocar de item.
 - **Testar:** nada numa área vazia com o corpo em edição; voltar não perde nada.
 - **Bolsa:** filtro por tipo de peça e comparação com a que está no lugar, usando `deriveStats` nas duas versões. O que falta aparece como "faltam 3 de Núcleo"; tocar ali leva à árvore com o caminho mais barato marcado.
 - **Árvore:** SVG, com arrastar e aproximar. Abre num zoom em que cada nó tem 44 px de toque. Tocar num nó mostra efeito, caminho e custo total; comprar é outro toque. Todos os nós são alcançáveis por teclado.
-- A aba Árvore aparece quando a pessoa acha a primeira peça com requisito.
+- A aba Árvore fica sempre visível. Os 7 nós que dependem de luta aparecem fechados, com "Chega com as lutas", e são sempre pontas.
 - **Sair** só fica ativo com a build válida; caso contrário, mostra o motivo.
 
 ```ts
@@ -450,6 +450,6 @@ Cada etapa ganha o próprio plano detalhado, escrito depois que a anterior estiv
 
 Na etapa 2, o cisto do estreito traz uma nadadeira; na 4, entra outro ali, com o espinho. Virar DNA e favoritar chegam na etapa 3, e cistos com guardião, na 4. O jogo novo começa só com filtro, que come algas.
 
-Bônus e nós que dependem de luta entram na etapa 4; até lá, não são sorteados nem aparecem para compra. Quando os requisitos ligarem, na etapa 3, um corpo montado antes continua valendo até a próxima edição.
+Bônus e nós que dependem de luta entram na etapa 4; até lá, não são sorteados nem podem ser comprados. Uma peça que já estava em uso sem cumprir o requisito continua valendo, enquanto não for aumentada nem se devolverem passivas. Nós inválidos num jogo salvo são retirados, e o DNA deles volta.
 
 Na etapa 1 o corpo é fixo e usa a **tromba**, para dar para comer algas e presas antes de existir editor. Ele já usa `BodyPlan`, para o editor não exigir refazer nada.
