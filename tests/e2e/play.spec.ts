@@ -213,3 +213,10 @@ test('botão do jato só aparece com a peça e não interrompe o nado', async ({
   expect(far.used).toBe(true)
   expect(far.speed).toBeGreaterThan(3)
 })
+
+test('no último nível de agora, a tela avisa que é o máximo', async ({ page }) => {
+  await newGame(page)
+  await expect(page.getByText('Nível 1', { exact: true })).toBeVisible()
+  await page.evaluate(() => Object.assign(window.__evolve.world().state, { level: 5, growth: 600 }))
+  await expect(page.getByText('Nível 5 (máx.)', { exact: true })).toBeVisible()
+})

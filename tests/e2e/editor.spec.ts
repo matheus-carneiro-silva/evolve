@@ -378,6 +378,7 @@ test('virar DNA soma o valor, desfazer devolve a peça, e só vale ao sair', asy
   await page.getByRole('button', { name: 'Desfazer' }).click()
   expect(await dna(page)).toBe(before)
   await expect(page.locator('.bag-item')).toHaveCount(4)
+  await page.waitForTimeout(500)
   await page.getByRole('button', { name: 'Virar DNA (+3)' }).first().click()
   await page.getByRole('button', { name: 'Pronto' }).click()
   await expect(page.getByRole('button', { name: 'Pausar' })).toBeVisible()
@@ -444,4 +445,26 @@ test('Esc no meio de um arrasto com o mouse não põe a peça, e Enter depois de
   await tray(page, /Mandíbula/).focus()
   await page.keyboard.press('Enter')
   await expect(onBody(page, 'Mandíbula')).not.toHaveCount(0)
+})
+
+test('refazer não derrete uma peça que virou favorita', async ({ page }) => {
+  await openEditor(page)
+  await mode(page, 'Bolsa')
+  await page.getByRole('button', { name: 'Virar DNA (+3)' }).first().click()
+  await page.getByRole('button', { name: 'Desfazer' }).click()
+  await page.getByRole('button', { name: 'Favoritar Nadadeira' }).click()
+  await expect(page.getByRole('button', { name: 'Refazer' })).toBeDisabled()
+})
+
+test('toque duplo em Virar DNA desfaz uma peça só', async ({ page }) => {
+  await openEditor(page)
+  await mode(page, 'Bolsa')
+  const b = (await page.getByRole('button', { name: 'Virar DNA (+3)' }).first().boundingBox())!
+  await page.mouse.dblclick(b.x + 20, b.y + 20)
+  await expect(page.locator('.bag-item')).toHaveCount(3)
+})
+
+test('abrir o editor já salva o que se comeu até ali', async ({ page }) => {
+  await openEditor(page, ITEMS, [], 43)
+  await page.waitForFunction(() => localStorage.getItem('evolve.save.1')?.includes('"dnaEarned":43'), null, { timeout: 5000 })
 })

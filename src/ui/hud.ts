@@ -73,7 +73,7 @@ export function createHud(root: HTMLElement, on: { pause(): void; ability(): voi
         ability.style.setProperty('--ready', `${Math.round((1 - left) * 100)}%`)
         ability.classList.toggle('waiting', left > 0)
       }
-      set(level, TEXT.level(state.level))
+      set(level, to === undefined ? TEXT.topLevel(state.level) : TEXT.level(state.level))
       set(dna, `${TEXT.dna} ${Math.floor(dnaLeft(state))}`)
       bar.style.width = `${Math.round(done * 100)}%`
     },

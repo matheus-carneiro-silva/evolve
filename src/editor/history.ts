@@ -21,6 +21,11 @@ export class History<T> {
     this.now = this.list.length - 1
   }
 
+  /** O que foi desfeito não volta mais. */
+  forgetFuture() {
+    this.list = this.list.slice(0, this.now + 1)
+  }
+
   undo(): T | null {
     return this.canUndo ? this.list[--this.now]! : null
   }

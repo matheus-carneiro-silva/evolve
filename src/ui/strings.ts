@@ -17,6 +17,7 @@ export const TEXT = {
   emptySlot: 'vazio',
   brokenSlot: 'não consegui ler',
   level: (n: number) => `Nível ${n}`,
+  topLevel: (n: number) => `Nível ${n} (máx.)`,
   dna: 'DNA',
   overwriteTitle: 'Começar por cima?',
   overwrite: (n: number) => `Isso apaga o jogo do espaço ${n}.`,

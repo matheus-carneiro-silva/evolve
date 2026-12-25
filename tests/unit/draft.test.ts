@@ -63,3 +63,13 @@ test('desfazer volta peça derretida e compra juntas, na ordem', () => {
   expect(draftDna(p, first)).toBe(5)
   expect(history.redo()).toBe(melted)
 })
+
+test('proteger uma peça esquece o futuro em que ela virava DNA', () => {
+  const first = newDraft(player())
+  const history = new History(first)
+  history.push({ ...first, melted: [2] })
+  history.undo()
+  history.forgetFuture()
+  expect(history.canRedo).toBe(false)
+  expect(history.redo()).toBeNull()
+})

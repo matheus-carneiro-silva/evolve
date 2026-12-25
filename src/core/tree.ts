@@ -13,7 +13,9 @@ export const priceOf = (owned: number, kind: TreeNode['kind']) =>
 export const treeCost = (tree: readonly string[]) =>
   tree.reduce((sum, id, i) => sum + priceOf(i, TREE[id]?.kind ?? 'pequeno'), 0)
 
-export const dnaLeft = ({ dnaEarned, tree }: Pick<PlayerState, 'dnaEarned' | 'tree'>) => dnaEarned - treeCost(tree)
+/** Sem a sobra de arredondamento de muitas somas pequenas. */
+export const dnaLeft = ({ dnaEarned, tree }: Pick<PlayerState, 'dnaEarned' | 'tree'>) =>
+  Math.round((dnaEarned - treeCost(tree)) * 1e6) / 1e6 + 0
 
 /** Do que já se tem até o primeiro nó que serve, sem passar pelos que ainda não chegaram. */
 function search(tree: readonly string[], good: (n: TreeNode) => boolean): string[] {
@@ -68,7 +70,7 @@ export function dependents(tree: readonly string[], id: string): string[] {
 /** Só o que existe, está ligado e o DNA paga. O DNA do que sair volta sozinho. */
 export function cleanTree(tree: readonly string[], dna: number): string[] {
   const kept = connected([...new Set(tree)].filter((id) => Object.hasOwn(TREE, id) && !TREE[id]!.later))
-  while (treeCost(kept) > dna) kept.pop()
+  while (treeCost(kept) > dna + 1e-6) kept.pop()
   return kept
 }
 

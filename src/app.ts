@@ -173,6 +173,7 @@ async function start() {
   /** O encontro terminou: hora de montar a próxima geração. */
   function evolve() {
     screen = 'editor'
+    void save()
     input.reset()
     hud.hush()
     hud.visible(false)

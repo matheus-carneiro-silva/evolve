@@ -2,7 +2,7 @@ import { BALANCE } from '../content/balance'
 import { PARTS } from '../content/parts'
 import type { Item, PartDef } from '../core/types'
 import { nameOf, rulesOf } from './describe'
-import { h } from './dom'
+import { createQuiet, h } from './dom'
 import { TEXT } from './strings'
 
 export interface BagRow {
@@ -26,6 +26,7 @@ const GROUPS: Group[] = ['todas', 'boca', 'nado', 'habilidade']
 export function createBagPanel(on: BagActions, picture: (item: Item) => string) {
   let group: Group = 'todas'
   let rows: BagRow[] = []
+  const quiet = createQuiet()
   const list = h('div', { className: 'bag-list' })
   const filters = GROUPS.map((g) => {
     const el = h('button', { type: 'button', onclick: () => ((group = g), render()) }, TEXT.groups[g])
@@ -35,7 +36,16 @@ export function createBagPanel(on: BagActions, picture: (item: Item) => string) 
 
   function row({ item, needs, lack, compare, melts }: BagRow) {
     const act = (key: string, label: string, onclick: () => void, className = '') => {
-      const b = h('button', { type: 'button', className, onclick }, label)
+      const b = h('button', {
+        type: 'button',
+        className,
+        onclick() {
+          // Virar DNA sobe a lista, e outra peça fica debaixo do dedo. Favoritar não estraga nada.
+          if (quiet.on && key !== 'favorita') return
+          if (key === 'dna') quiet.start()
+          onclick()
+        },
+      }, label)
       b.dataset.key = `${key}-${item.uid}`
       return b
     }

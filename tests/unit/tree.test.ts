@@ -87,3 +87,9 @@ describe('árvore guardada', () => {
     expect(dnaLeft({ dnaEarned: 540, tree: [] })).toBe(540)
   })
 })
+
+test('centavo de arredondamento não impede a compra nem mostra DNA negativo', () => {
+  const dnaEarned = 10.999999999999998
+  expect(dnaLeft({ dnaEarned, tree: ['t-c1'] })).toBe(0)
+  expect(cleanTree(['t-c1'], dnaEarned)).toEqual(['t-c1'])
+})

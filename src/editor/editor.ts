@@ -74,6 +74,8 @@ export function openEditor({ root, renderer, player, onLeave, onTest }: EditorDe
       favorite(item) {
         // Vale na hora: só protege, não muda a montagem.
         player.items = player.items.map((i) => (i.uid === item.uid ? { ...i, favorite: !i.favorite } : i))
+        // Refazer não pode derreter o que acabou de ser protegido.
+        history.forgetFuture()
         refresh()
       },
       melt(item) {

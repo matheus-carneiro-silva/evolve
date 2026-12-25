@@ -52,6 +52,7 @@ test('comprar um nó distante leva o caminho junto; sem DNA, não compra', async
 test('da peça apagada até o corpo, e continua depois de recarregar', async ({ page }) => {
   await openTree(page, { dnaEarned: 30, items: [jaw] }, 'Corpo')
   await page.locator('.ed-tray').getByRole('button', { name: /Mandíbula/ }).click()
+  await page.waitForTimeout(500)
   await buy(page).click()
   await page.getByRole('button', { name: 'Ir para o corpo' }).click({ delay: 500 })
   await page.locator('.ed-tray').getByRole('button', { name: 'Mandíbula', exact: true }).click()
@@ -147,4 +148,26 @@ test('toque duplo em Comprar não compra e devolve', async ({ page }) => {
   await buy(page).dblclick()
   expect(await owned(page)).toEqual(['m-c1'])
   expect(await dna(page)).toBe(89)
+})
+
+test('toque duplo na peça apagada só abre a árvore, sem comprar', async ({ page }) => {
+  await openTree(page, { dnaEarned: 100, items: [jaw] }, 'Corpo')
+  await page.locator('.ed-tray').getByRole('button', { name: /Mandíbula/ }).click()
+  await buy(page).evaluate((el: HTMLElement) => el.click())
+  expect(await owned(page)).toEqual([])
+  await page.waitForTimeout(500)
+  await buy(page).click()
+  expect(await owned(page)).toEqual(['m-c1'])
+})
+
+test('segurar Enter num nó compra no máximo uma vez, e o cartão é anunciado', async ({ page }) => {
+  await openTree(page, { dnaEarned: 100 })
+  await expect(page.locator('.tree-card')).toHaveAttribute('role', 'status')
+  await node(page, 'm-c1').focus()
+  for (let i = 0; i < 24; i++) {
+    await page.keyboard.down('Enter')
+    await page.waitForTimeout(60)
+  }
+  await page.keyboard.up('Enter')
+  expect(await owned(page)).toEqual([])
 })

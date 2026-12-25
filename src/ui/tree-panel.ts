@@ -5,7 +5,7 @@ import { dist } from '../core/vec'
 import { openingView, pan, pinch, reveal, toScreen, zoomAt } from '../editor/tree-view'
 import type { View } from '../editor/tree-view'
 import { effectText } from './describe'
-import { h } from './dom'
+import { createQuiet, h } from './dom'
 import { TEXT } from './strings'
 
 export interface TreeState {
@@ -60,15 +60,13 @@ function icon({ kind, later, effects: [e] }: TreeNode): string {
 /** Quanto o dedo pode tremer num toque, e a que distância do nó ele ainda vale. */
 const SLOP = 10
 const TOUCH = 24
-/** Depois de comprar ou devolver, o mesmo botão muda de sentido: um toque duplo não pode valer duas vezes. */
-const QUIET_MS = 450
 
 export function createTreePanel(on: TreeActions) {
   let state: TreeState = { tree: [], dna: 0 }
   let selected: string | null = null
   let goal: Goal | null = null
   let view: View | null = null
-  let quiet = 0
+  const quiet = createQuiet()
 
   const nodes = Object.values(TREE)
   const edges = nodes.flatMap((n) =>
@@ -109,7 +107,11 @@ export function createTreePanel(on: TreeActions) {
   const svg = s('svg', { 'aria-label': TEXT.views.arvore, role: 'group' }, world)
   const area = h('div', { className: 'tree-area' })
   area.append(svg)
-  const card = h('div', { className: 'tree-card' })
+  const card = h('div', { className: 'tree-card', role: 'status' })
+  // Segurar Enter compraria e devolveria sem parar.
+  card.addEventListener('keydown', (e) => {
+    if (e.repeat && e.key === 'Enter') e.preventDefault()
+  })
   const el = h('div', { className: 'tree' }, area, card)
 
   const size = () => ({ w: area.clientWidth, h: area.clientHeight })
@@ -147,7 +149,7 @@ export function createTreePanel(on: TreeActions) {
   function key(e: KeyboardEvent, n: TreeNode) {
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault()
-      return enter(n.id)
+      return e.repeat ? undefined : enter(n.id)
     }
     const dir = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]
     if (!dir) return
@@ -209,8 +211,8 @@ export function createTreePanel(on: TreeActions) {
       type: 'button',
       className,
       onclick() {
-        if (performance.now() < quiet) return
-        quiet = performance.now() + QUIET_MS
+        if (quiet.on) return
+        quiet.start()
         const node = card.contains(document.activeElement) && spots.find((p) => p.n.id === selected)
         onclick()
         // O botão sumiu: o foco volta ao nó, ou ao que o cartão oferece agora.
@@ -293,6 +295,8 @@ export function createTreePanel(on: TreeActions) {
     },
     /** Marca o caminho para usar uma peça, ou nada. */
     aim(next: Goal | null) {
+      // O botão de comprar pode nascer debaixo do dedo que tocou na peça.
+      if (next) quiet.start()
       goal = next
       selected = null
       render()
