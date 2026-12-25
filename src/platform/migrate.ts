@@ -113,7 +113,7 @@ export function migrate(raw: unknown): SaveV2 {
     version: 2,
     savedAt,
     // Se os limiares mudarem numa atualização, vale o que for melhor para quem joga.
-    player: { body, items, tree: cleanTree(tree, dnaEarned), growth, level: Math.max(level, levelForGrowth(growth)), dnaEarned, dryStreak },
+    player: { body, items, tree: cleanTree(tree, dnaEarned), growth, level: Math.max(level, levelForGrowth(growth, bosses.includes('bolhao') ? 10 : 5)), dnaEarned, dryStreak },
     cysts,
     bosses: bosses as BossId[],
     hints,

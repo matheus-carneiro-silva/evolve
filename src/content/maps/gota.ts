@@ -3,6 +3,17 @@ import type { MapDef } from '../../core/types'
 export const GOTA: MapDef = {
   id: 'gota',
   radius: 140,
+  scale: 1,
+  top: 6,
+  winDna: 10,
+  prey: ['pingo', 'virgula'],
+  rivals: ['espeto', 'mordisco'],
+  giant: 'bocarra',
+  // Quem cresceu na Poça não caberia no vão do primeiro ninho.
+  arrival: 'n2',
+  look: { deep: '#0b4f59', shallow: '#2aa39b', shapes: ['#2c8f86', '#58b796'], rock: ['#3f5a5c', '#6d8478'], sun: 1 },
+  mud: [],
+  loose: [],
   nests: [
     { id: 'n1', at: { x: -70, y: 0 }, radius: 8 },
     { id: 'n2', at: { x: 60, y: -60 }, radius: 8 },

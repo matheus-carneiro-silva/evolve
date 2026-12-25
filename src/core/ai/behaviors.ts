@@ -6,6 +6,7 @@ import { byId, lifeOf } from '../combat'
 import { isProtected } from '../nest'
 import { between } from '../rng'
 import { inCalm } from '../rocks'
+import { inMud, seenWithin } from '../senses'
 import type { AiState, Npc, Vec2, World } from '../types'
 import { dist } from '../vec'
 import { nearestAlga, nearestPrey, nearestThreat } from './perception'
@@ -16,12 +17,15 @@ const seconds = (s: number) => s * STEPS_PER_SECOND
 /** Decide de tempos em tempos e devolve a direção de nado deste passo. */
 export function think(world: World, c: Npc): Vec2 {
   const { mind } = c
+  if (world.tick < c.stunUntil) return { x: 0, y: 0 }
   mind.hunger = Math.min(1, mind.hunger + DT / BALANCE.hungerSeconds)
   if ((world.tick + c.id) % THINK_EVERY === 0) decide(world, c)
 
   const recoiling = world.tick < mind.recoilUntil && mind.state === 'lutar'
   if (recoiling && mind.goal) mind.heading = Math.atan2(c.pos.y - mind.goal.y, c.pos.x - mind.goal.x)
   else if (mind.goal) mind.heading = Math.atan2(mind.goal.y - c.pos.y, mind.goal.x - c.pos.x)
+  // Quem espreita na lama quase não se mexe até ter o que caçar.
+  if (SPECIES[c.species].lurks && mind.state === 'passear' && inMud(world, c.pos)) return { x: Math.cos(mind.heading) * 0.05, y: Math.sin(mind.heading) * 0.05 }
   const power = mind.state === 'passear' ? 0.45 : mind.state === 'comer' ? 0.7 : 1
   return { x: Math.cos(mind.heading) * power, y: Math.sin(mind.heading) * power }
 }
@@ -79,7 +83,7 @@ function rivalGoal(world: World, c: Npc): Vec2 | null {
   const post = mind.guard && world.map.cysts.find((s) => s.id === mind.guard)
   if (post) return dist(post.at, player.pos) < post.radius + c.radius * 9 ? { ...player.pos } : null
   if (diet !== 'carne' || tick < mind.tiredUntil) return null
-  const seen = dist(player.pos, c.pos) < sight * c.radius * 2
+  const seen = dist(player.pos, c.pos) < seenWithin(world, player.pos, sight * c.radius * 2)
   const chasing = mind.state === 'lutar'
   if (chasing && tick - mind.since > seconds(BALANCE.chaseSeconds)) {
     mind.tiredUntil = tick + seconds(BALANCE.restSeconds)

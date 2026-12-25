@@ -11,6 +11,8 @@ export const shared = {
   uSee: { value: 10 },
   uDeep: { value: new Color('#0b4f59') },
   uShallow: { value: new Color('#2aa39b') },
+  /** Quanto o sol atravessa a água deste ambiente. */
+  uSun: { value: 1 },
   uTexel: { value: new Vector2(1, 1) },
 }
 
@@ -36,12 +38,12 @@ const LIGHT = /* glsl */ `
 
 /** Altura do bloco a partir da distância até a superfície: beirada redonda e topo ondulado. */
 const BLOCK = /* glsl */ `
-  uniform sampler2D uMap; uniform float uReach;
+  uniform sampler2D uMap; uniform float uReach, uTall;
   vec2 depths(vec2 p) { return texture2D(uMap, p / (2.0 * uReach) + 0.5).rg; }  // agora, inteiro
   float height(vec2 p) {
-    float t = clamp(depths(p).x / 1.6, 0.0, 1.0);
-    float lumps = 0.3 * sin(p.x * 1.2 + sin(p.y * 0.9)) * sin(p.y * 1.1 + 0.6);
-    return -0.9 + (2.2 + lumps) * sqrt(1.0 - (1.0 - t) * (1.0 - t));
+    float t = clamp(depths(p).x / (1.6 * uTall), 0.0, 1.0);
+    float lumps = 0.3 * sin(p.x / uTall * 1.2 + sin(p.y / uTall * 0.9)) * sin(p.y / uTall * 1.1 + 0.6);
+    return uTall * (-0.9 + (2.2 + lumps) * sqrt(1.0 - (1.0 - t) * (1.0 - t)));
   }`
 
 /** Criaturas: corpo gelatinoso com listras ou pintas, tudo animado no shader. */
@@ -154,7 +156,7 @@ export const blobMaterial = (gloss: number, stripes: number, rough = false) =>
   })
 
 /** Bloco de fartura: casca folhosa por fora e polpa clara onde morderam. A forma vem do mapa de profundidade. */
-export const blockMaterial = (map: Texture, reach: number, cell: number, meat: boolean) =>
+export const blockMaterial = (map: Texture, reach: number, cell: number, meat: boolean, tall: number) =>
   new ShaderMaterial({
     defines: meat ? { MEAT: 1 } : {},
     uniforms: {
@@ -163,6 +165,8 @@ export const blockMaterial = (map: Texture, reach: number, cell: number, meat: b
       uReach: { value: reach },
       uCell: { value: cell },
       uDry: { value: 0 },
+      // Um bloco maior é maior em tudo: altura, veios e casca.
+      uTall: { value: tall },
     },
     vertexShader: /* glsl */ `
       ${BLOCK}
@@ -183,15 +187,17 @@ export const blockMaterial = (map: Texture, reach: number, cell: number, meat: b
         if (d.x < 0.0) discard;
         vec2 e = vec2(uCell, 0.0);
         vec3 n = normalize(vec3(height(vAt - e) - height(vAt + e), height(vAt - e.yx) - height(vAt + e.yx), 2.0 * uCell));
-        float wave = sin(vAt.x * 1.1 + sin(vAt.y * 0.8) * 1.4) + sin(vAt.y * 1.3 + sin(vAt.x * 0.7) * 1.2);
+        vec2 q = vAt / uTall;
+        d /= uTall;
+        float wave = sin(q.x * 1.1 + sin(q.y * 0.8) * 1.4) + sin(q.y * 1.3 + sin(q.x * 0.7) * 1.2);
         float vein = smoothstep(0.28, 0.0, abs(wave));
         vec3 skin = mix(vec3(0.33, 0.63, 0.24), vec3(0.62, 0.84, 0.38), vein * 0.55);
-        float grain = 0.5 + 0.5 * sin(vAt.x * 7.0 + sin(vAt.y * 9.0)) * sin(vAt.y * 8.0);
+        float grain = 0.5 + 0.5 * sin(q.x * 7.0 + sin(q.y * 9.0)) * sin(q.y * 8.0);
         vec3 pulp = mix(vec3(0.86, 0.9, 0.5), vec3(1.0, 0.98, 0.76), grain);
         #ifdef MEAT
         // Couro pálido por fora, carne com costelas por dentro.
         skin = mix(vec3(0.72, 0.5, 0.5), vec3(0.88, 0.72, 0.66), vein * 0.6);
-        float rib = smoothstep(0.75, 0.95, sin(vAt.x * 1.9));
+        float rib = smoothstep(0.75, 0.95, sin(q.x * 1.9));
         pulp = mix(mix(vec3(0.82, 0.24, 0.27), vec3(0.95, 0.45, 0.42), grain), vec3(1.0, 0.95, 0.84), rib);
         #endif
         float bitten = smoothstep(0.02, 0.3, d.y - d.x) * smoothstep(1.0, 0.45, d.x);
@@ -251,6 +257,50 @@ export const lifeMaterial = () =>
         vec3 full = mix(vec3(1.0, 0.33, 0.3), vec3(0.62, 0.9, 0.36), smoothstep(0.25, 0.7, vShare));
         float on = step(vUv.x, vShare);
         gl_FragColor = vec4(mix(vec3(0.02, 0.16, 0.19), full, on), mix(0.6, 0.95, on));
+      }`,
+  })
+
+/** Véu redondo e macio: rastro de veneno, descarga e a sucção do chefe. */
+export const veilMaterial = () =>
+  new ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    vertexShader: /* glsl */ `
+      attribute vec4 veil;  // cor e opacidade
+      attribute float hollow;  // 0 cheio, 1 só o aro
+      varying vec2 vUv; varying vec4 vVeil; varying float vHollow;
+      void main() { vUv = uv * 2.0 - 1.0; vVeil = veil; vHollow = hollow; gl_Position = projectionMatrix * viewMatrix * modelMatrix * instanceMatrix * vec4(position, 1.0); }`,
+    fragmentShader: /* glsl */ `
+      varying vec2 vUv; varying vec4 vVeil; varying float vHollow;
+      void main() {
+        float r = length(vUv);
+        float full = pow(max(0.0, 1.0 - r), 0.8);
+        float rim = smoothstep(0.7, 0.92, r) * smoothstep(1.0, 0.94, r);
+        gl_FragColor = vec4(vVeil.rgb, vVeil.a * mix(full, rim, vHollow));
+      }`,
+  })
+
+/** Lama: mancha escura de beirada irregular, que se mexe devagar. */
+export const mudMaterial = () =>
+  new ShaderMaterial({
+    uniforms: shared,
+    transparent: true,
+    depthWrite: false,
+    vertexShader: /* glsl */ `
+      varying vec2 vUv; varying vec3 vWorld;
+      void main() { vUv = uv * 2.0 - 1.0; vec4 world = modelMatrix * instanceMatrix * vec4(position, 1.0); vWorld = world.xyz; gl_Position = projectionMatrix * viewMatrix * world; }`,
+    fragmentShader: /* glsl */ `
+      varying vec2 vUv; varying vec3 vWorld; uniform float uTime, uSway;
+      ${FOG}
+      void main() {
+        float a = atan(vUv.y, vUv.x), r = length(vUv) * 1.12;
+        float edge = 1.0 + 0.05 * sin(a * 5.0 + vWorld.x * 0.004) + 0.03 * sin(a * 11.0);
+        vec2 q = vWorld.xy * 0.09;
+        float t = uTime * 0.12 * uSway;
+        q += vec2(sin(q.y * 1.3 + t), cos(q.x * 1.1 - t)) * 0.9;
+        float swirl = 0.5 + 0.5 * sin(q.x * 1.7 + sin(q.y * 2.1) * 1.4);
+        vec3 col = mix(vec3(0.17, 0.12, 0.09), vec3(0.36, 0.27, 0.18), swirl);
+        gl_FragColor = vec4(murk(col, vWorld), 0.9 * smoothstep(edge, edge - 0.16, r));
       }`,
   })
 

@@ -6,11 +6,14 @@ import { growTo, newGame } from './helpers'
 
 /** O servidor de verdade, com banco em memória, no lugar da internet. */
 async function connect(context: BrowserContext, env: Parameters<typeof worker.fetch>[1]) {
+  const net = { down: false }
   await context.route('**/v1/**', async (route) => {
+    if (net.down) return route.abort()
     const r = route.request()
     const res = await worker.fetch(new Request(r.url(), { method: r.method(), headers: r.headers(), body: r.postData() }), env)
     await route.fulfill({ status: res.status, headers: Object.fromEntries(res.headers), body: await res.text() })
   })
+  return net
 }
 const cloud = async (page: Page) => {
   await page.getByRole('button', { name: 'Opções' }).click()
@@ -20,7 +23,7 @@ const cloud = async (page: Page) => {
 test('criar o código num aparelho, continuar em outro e escolher quando os dois mudam', async ({ browser }) => {
   const env = { DB: memoryD1().db, LIMIT: { limit: async () => ({ success: true }) }, ASSETS: { fetch: async () => new Response() } }
   const [one, two] = [await browser.newContext(), await browser.newContext()]
-  await connect(one, env)
+  const net = await connect(one, env)
   await connect(two, env)
   const [a, b] = [await one.newPage(), await two.newPage()]
 
@@ -47,12 +50,16 @@ test('criar o código num aparelho, continuar em outro e escolher quando os dois
   await b.getByRole('button', { name: 'Salvar e sair' }).click()
   await b.getByRole('button', { name: /^Continuar.*Nível 2/ }).waitFor()
 
+  // Este aparelho joga sem internet: agora os dois mudaram.
+  net.down = true
   await a.getByRole('button', { name: 'Voltar' }).click()
   await a.getByRole('button', { name: 'Voltar' }).click()
   await a.getByRole('button', { name: /^Continuar.*Nível 2/ }).click()
   await a.getByRole('button', { name: 'Pausar' }).click()
   await a.getByRole('button', { name: 'Salvar e sair' }).click()
-  // O envio termina depois de a tela abrir; ao reabrir o jogo, a pergunta está lá.
+  await a.getByRole('button', { name: /^Continuar.*Nível 2/ }).waitFor()
+  net.down = false
+  // Com a internet de volta, ao reabrir o jogo, a pergunta está lá.
   await expect
     .poll(async () => {
       await a.reload()
@@ -62,6 +69,26 @@ test('criar o código num aparelho, continuar em outro e escolher quando os dois
   await a.getByRole('button', { name: /Da nuvem/ }).click()
   await a.getByRole('button', { name: /^Continuar.*Nível 2/ }).click()
   await expect.poll(() => a.evaluate(() => window.__evolve.world().state.dnaEarned)).toBe(77)
+  await a.getByRole('button', { name: 'Pausar' }).click()
+  await a.getByRole('button', { name: 'Salvar e sair' }).click()
+
+  // Quando só o outro mudou, não há pergunta: o jogo continua de onde ele parou.
+  await a.close()
+  await b.reload()
+  await b.getByRole('button', { name: /^Continuar.*Nível 2/ }).click()
+  await b.evaluate(() => Object.assign(window.__evolve.world().state, { dnaEarned: 99 }))
+  await b.getByRole('button', { name: 'Pausar' }).click()
+  await b.getByRole('button', { name: 'Salvar e sair' }).click()
+  await b.getByRole('button', { name: /^Continuar.*Nível 2/ }).waitFor()
+  const again = await one.newPage()
+  await expect
+    .poll(async () => {
+      await again.goto('/')
+      await again.getByRole('button', { name: /^Continuar.*Nível 2/ }).click()
+      await again.waitForTimeout(500)
+      return again.evaluate(() => window.__evolve.world().state.dnaEarned)
+    })
+    .toBe(99)
   await one.close()
   await two.close()
 })

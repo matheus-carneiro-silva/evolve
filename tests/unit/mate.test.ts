@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
 import { GOTA } from '../../src/content/maps/gota'
+import { canCall } from '../../src/core/mate'
 import { killPlayer } from '../../src/core/nest'
 import { step } from '../../src/core/step'
 import type { GameEvent, Intent, World } from '../../src/core/types'
@@ -107,4 +108,13 @@ test('o par não atravessa pedra quando há caminho livre', () => {
       step(w, IDLE)
     }
   }
+})
+
+test('com o chefe acordado não dá para chamar um par', () => {
+  const w = newWorld({ level: 5, growth: 540 }, GOTA)
+  w.spawning = false
+  expect(canCall(w)).toBe(true)
+  w.boss!.phase = 'cansado'
+  w.boss!.since = w.tick
+  expect(canCall(w)).toBe(false)
 })

@@ -2,6 +2,7 @@ import { SPECIES } from '../../content/species'
 import { canEngulf } from '../growth'
 import { isProtected } from '../nest'
 import { inCalm } from '../rocks'
+import { seenWithin } from '../senses'
 import { statsOf } from '../stats'
 import type { Creature, Food, Npc, World } from '../types'
 import { dist } from '../vec'
@@ -21,8 +22,13 @@ function nearest<T extends { pos: Creature['pos']; radius: number }>(from: Npc, 
   return best
 }
 
+/** Num lugar maior, todos enxergam mais longe. */
+const sightOf = (world: World, c: Npc) => SPECIES[c.species].sight * world.map.scale
+
 const around = (world: World, c: Npc) =>
-  world.creatureGrid.near(c.pos, SPECIES[c.species].sight).filter((o) => o !== c && o.alive)
+  world.creatureGrid
+    .near(c.pos, sightOf(world, c))
+    .filter((o) => o !== c && o.alive && dist(o.pos, c.pos) - o.radius <= seenWithin(world, o.pos, sightOf(world, c)))
 
 /** Quem está perto e poderia engolir esta criatura. */
 export const nearestThreat = (world: World, c: Npc) =>
@@ -37,4 +43,4 @@ export const nearestPrey = (world: World, c: Npc) =>
   )
 
 export const nearestAlga = (world: World, c: Npc): Food | null =>
-  nearest(c, world.foodGrid.near(c.pos, SPECIES[c.species].sight).filter((f) => f.kind === 'alga'))
+  nearest(c, world.foodGrid.near(c.pos, sightOf(world, c)).filter((f) => f.kind === 'alga'))

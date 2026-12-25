@@ -10,6 +10,8 @@ const save = (level: number) => ({ version: 2, player: { level } })
 let d1: ReturnType<typeof memoryD1>
 let env: Env
 beforeEach(() => {
+  // A primeira revisão é a hora do servidor.
+  vi.spyOn(Date, 'now').mockReturnValue(1)
   d1 = memoryD1()
   env = { DB: d1.db, LIMIT: { limit: async () => ({ success: true }) }, ASSETS: { fetch: async () => new Response('site') } }
 })

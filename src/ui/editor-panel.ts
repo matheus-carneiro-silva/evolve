@@ -103,7 +103,8 @@ export function createEditorPanel(root: HTMLElement, on: PanelActions, picture: 
       'button',
       { type: 'button', className: `ed-offer ${offer.item?.tier ?? ''} ${lack && 'locked'}`, ariaLabel: lack ? `${nameOf(offer)}, ${lack}` : nameOf(offer), onclick: () => on.offerTap(offer) },
       h('img', { src: picture(offer), alt: '', draggable: false }),
-      h('span', {}, lack || nameOf(offer)),
+      // O pedido inteiro não cabe no cartão quando soma várias características; ele continua no nome lido em voz alta.
+      h('span', {}, lack.length > 30 ? TEXT.seePath : lack || nameOf(offer)),
     )
     if (!lack) el.onpointerdown = (e) => on.offerDown(e, offer)
     return el

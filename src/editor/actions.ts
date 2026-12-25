@@ -80,6 +80,13 @@ const IDEAL: Record<PartId, number> = {
   espinho: 0,
   placa: 90,
   cilios: 30,
+  caudadupla: 180,
+  olhocomposto: 40,
+  antena: 20,
+  veneno: 150,
+  choque: 120,
+  ferrao: 0,
+  casca: 130,
 }
 const EYE_SPOTS: Place[] = [
   { on: 'back', x: 0.5, y: 0.38 },
@@ -90,10 +97,12 @@ const EYE_SPOTS: Place[] = [
 
 /** Onde pôr a peça de quem só toca nela: perto do lugar natural, sem cair em cima de outra. */
 export function bestSpot(body: BodyPlan, part: PartId): Place {
+  const { front = Math.PI, slots } = PARTS[part]
   const around = Array.from({ length: 18 }, (_, i) => i * 10 + (i > 8 ? 10 : 0))
     .sort((a, b) => Math.abs(a - IDEAL[part]) - Math.abs(b - IDEAL[part]))
     .map((d): Place => ({ on: 'edge', angle: d === 180 ? Math.PI : (d * Math.PI) / 180 }))
-  const options = PARTS[part].slots.includes('back') ? [...EYE_SPOTS, ...around] : around
+    .filter((at) => at.on === 'back' || at.angle <= front + 1e-9)
+  const options = slots.includes('back') ? [...EYE_SPOTS, ...around] : around
   const room = (at: Place) =>
     Math.min(Infinity, ...body.parts.map((p) => dist(spotPoint(body, p.at), spotPoint(body, at))))
   return options.find((at) => room(at) > 0.35) ?? options.reduce((a, b) => (room(b) > room(a) ? b : a))

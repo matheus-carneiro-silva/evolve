@@ -4,7 +4,8 @@ import { SPECIES } from '../content/species'
 import { lifeOf } from '../core/combat'
 import { visionRadius } from '../core/stats'
 import { canEngulf } from '../core/growth'
-import type { Creature, GameEvent, Npc, PartId, SpeciesId, Tier, World } from '../core/types'
+import { isHidden } from '../core/senses'
+import type { BodyPlan, Creature, GameEvent, Item, Npc, PartId, MapDef, SpeciesId, Tier, World } from '../core/types'
 import { angleDelta, clamp } from '../core/vec'
 import { Batch } from './batch'
 import { createBlock } from './block'
@@ -28,6 +29,8 @@ export interface GameRenderer {
   react(events: readonly GameEvent[]): void
   /** Retrato de uma peça, para os botões. */
   picture(part: PartId, tier: Tier): string
+  /** Retrato da criatura inteira. */
+  portrait(body: BodyPlan, items: readonly Item[]): string
   resize(width: number, height: number, pixelRatio: number): void
   setQuality(quality: Quality): void
   setReducedMotion(on: boolean): void
@@ -36,6 +39,9 @@ export interface GameRenderer {
 }
 
 const MOOD = { mood: 4, look: 2 }
+/** Quem pode aparecer neste ambiente. */
+const residents = ({ prey, rivals, giant, boss }: MapDef) => [...prey, ...rivals, giant, ...(boss ? [boss.id] : [])].map((id) => SPECIES[id])
+
 const mix = (a: number, b: number, t: number) => a + (b - a) * t
 
 /** Lança se o aparelho não tiver WebGL 2. */
@@ -61,10 +67,11 @@ export function createRenderer(canvas: HTMLCanvasElement, initial: Quality): Gam
     const blocks = world.map.abundances.map((a) => createBlock(a, settings.blockSegments))
     const skin = creatureMaterial()
     const player = new Batch(buildCreatureGeometry(world.state.body, settings.playerDetail, world.state.items), skin, 2, MOOD)
+    // Gigante e chefe enchem a tela: aparecem com mais lados.
     const species = new Map<SpeciesId, Batch>(
-      Object.values(SPECIES).map((s) => [
+      residents(world.map).map((s) => [
         s.id,
-        new Batch(buildCreatureGeometry(s.body, settings.npcDetail), skin, s.role === 'gigante' ? 4 : s.role === 'chefe' ? 1 : 60, MOOD),
+        new Batch(buildCreatureGeometry(s.body, settings.npcDetail * (s.role === 'gigante' || s.role === 'chefe' ? 1.6 : 1)), skin, s.role === 'gigante' ? 4 : s.role === 'chefe' ? 1 : 60, MOOD),
       ]),
     )
     const shadows = new Batch(new PlaneGeometry(1, 1), shadowMaterial(), 64, {})
@@ -112,7 +119,7 @@ export function createRenderer(canvas: HTMLCanvasElement, initial: Quality): Gam
       c.species !== 'player' &&
       ((canEngulf(c.radius, player.radius) && SPECIES[c.species].diet === 'carne') ||
         (c as Npc).mind.state === 'lutar' ||
-        (s.world.boss?.body === c && s.world.boss.phase !== 'cansado' && s.world.boss.phase !== 'dorme'))
+        (s.world.boss?.body === c && !['cansado', 'dorme', 'engasgado'].includes(s.world.boss.phase)))
     const hurt = clamp(1 - (s.world.tick - c.hurtAt) / 14, 0, 1)
     // Quem ameaça encara o jogador; os outros olham para onde vão.
     const gaze = menace ? Math.atan2(player.pos.y - y, player.pos.x - x) - angle : 0
@@ -140,7 +147,8 @@ export function createRenderer(canvas: HTMLCanvasElement, initial: Quality): Gam
   const pictures = createPictures(gl)
 
   return {
-    picture: pictures,
+    picture: pictures.part,
+    portrait: pictures.body,
     draw(world, alpha, seconds) {
       // Mundo, corpo ou qualidade novos pedem malhas novas.
       if (stage?.world !== world || stage.body !== world.state.body) {
@@ -162,6 +170,10 @@ export function createRenderer(canvas: HTMLCanvasElement, initial: Quality): Gam
       camera.updateProjectionMatrix()
       camera.lookAt(x, y, 0)
 
+      const { deep, shallow, sun } = world.map.look
+      shared.uDeep.value.set(deep)
+      shared.uShallow.value.set(shallow)
+      shared.uSun.value = sun
       shared.uTime.value = seconds
       shared.uEye.value.set(x, y, 0)
       shared.uSee.value = visionRadius(world.stats, player.radius)
@@ -175,11 +187,11 @@ export function createRenderer(canvas: HTMLCanvasElement, initial: Quality): Gam
       if (world.mate) addCreature(s, world.mate.body, alpha, 1, s.player)
       s.player.end()
       for (const batch of s.species.values()) batch.begin()
-      for (const c of world.npcs) addCreature(s, c, alpha, 1, s.species.get(c.species)!)
+      for (const c of world.npcs) if (!isHidden(world, c)) addCreature(s, c, alpha, 1, s.species.get(c.species)!)
       for (const batch of s.species.values()) batch.end()
       for (const b of s.blocks) b.draw(world)
       for (const { at, radius } of world.map.abundances)
-        s.shadows.add(at.x + 1.2, at.y - 1.5, -3, 0, radius * 3.1, radius * 3.1, 1)
+        s.shadows.add(at.x + radius * 0.13, at.y - radius * 0.17, -radius / 3, 0, radius * 3.1, radius * 3.1, 1)
       s.shadows.end()
       s.bars.end()
       s.props.draw(world, { x, y }, Math.hypot(view.w, view.h) / 2, seconds)

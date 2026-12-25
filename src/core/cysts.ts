@@ -1,7 +1,7 @@
 import { BALANCE } from '../content/balance'
 import { bodyCircles } from './abundance'
 import { STEPS_PER_SECOND } from './clock'
-import { baseSpeed } from './growth'
+import { baseSpeed, grown } from './growth'
 import { bag, rollItem } from './items'
 import { pushOut } from './rocks'
 import { mouthPoint } from './stats'
@@ -51,7 +51,7 @@ function collect(world: World, events: GameEvent[]) {
   const { player, state } = world
   if (!player.alive) return
   world.pickups = world.pickups.filter(({ item, pos }) => {
-    if (dist(player.pos, pos) > player.radius * 1.2 + BALANCE.pickupRadius) return true
+    if (dist(player.pos, pos) > player.radius * 1.2 + BALANCE.pickupRadius * grown(player.radius)) return true
     if (bag(state).length >= BALANCE.bagSize) {
       if (world.tick >= world.bagWarnAt) {
         world.bagWarnAt = world.tick + BALANCE.bagWarnSeconds * STEPS_PER_SECOND

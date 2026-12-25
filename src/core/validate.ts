@@ -13,11 +13,13 @@ export const partLimit = (level: number) => BALANCE.basePartLimit + level
 export function needsOf(part: PartId, item: Item | null, scale: number): Needs {
   const { needs } = PARTS[part]
   if (!needs || !item) return {}
-  const sized = (n: number) => Math.ceil(n * scale - 1e-9)
+  // Nenhuma peça pede mais do que uma região da árvore consegue dar.
+  const sized = (n: number) => Math.min(BALANCE.maxNeed, Math.ceil(n * scale - 1e-9))
   const [main, amount] = needs.main
   const [wild, more] = needs.wild
   return {
     [main]: sized(amount + BALANCE.tierNeeds[item.tier]),
+    ...(needs.also ? { [needs.also[0]]: sized(needs.also[1]) } : {}),
     ...(item.tier === 'aberrante' ? { [wild]: sized(more) } : {}),
   }
 }

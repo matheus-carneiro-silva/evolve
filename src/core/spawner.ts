@@ -3,7 +3,7 @@ import { SPECIES } from '../content/species'
 import { clearOfBlocks, isFull, presence } from './abundance'
 import { STEPS_PER_SECOND } from './clock'
 import { clearOfCysts } from './cysts'
-import { viewRadius } from './growth'
+import { grown, radiusForLevel, viewRadius } from './growth'
 import { between, nextFloat } from './rng'
 import { clearOfRocks, inCalm } from './rocks'
 import type { Npc, SpeciesId, Vec2, World } from './types'
@@ -40,7 +40,7 @@ export function updateSpawns(world: World) {
 }
 
 /** Dentro do mapa e fora de qualquer bloco ou pedra. */
-const isOpenWater = (world: World, p: Vec2, margin = 0.4) =>
+const isOpenWater = (world: World, p: Vec2, margin = 0.4 * grown(world.player.radius)) =>
   Math.hypot(p.x, p.y) < world.map.radius * 0.95 && clearOfBlocks(world, p, margin) && clearOfRocks(world, p, margin) &&
   clearOfCysts(world, p, margin)
 
@@ -61,6 +61,19 @@ function ringPoint(world: World, min: number, max: number): Vec2 | null {
   return null
 }
 
+/** Distância em que algo pode surgir. Quem ficou maior que o mapa vê tudo; aí vale a beirada. */
+const outOfSight = (world: World, view: number) => Math.min(view * 1.05, world.map.radius * 0.7)
+
+/** Um ponto dentro da lama, para quem espreita. */
+function mudPoint(world: World, hidden: number, view: number): Vec2 | null {
+  const near = world.map.mud.filter((m) => dist(m.at, world.player.pos) - m.radius < view * BALANCE.spawnViews)
+  const mud = near[Math.floor(nextFloat(world.rng) * near.length)]
+  if (!mud) return null
+  const p = pointAround(world, mud.at, 0, mud.radius * 0.8)
+  const d = dist(p, world.player.pos)
+  return d > hidden && d < view * BALANCE.activeViews ? p : null
+}
+
 /** Ponto em volta do bloco, desde que fora da tela. */
 function crowdPoint(world: World, hidden: number): Vec2 | null {
   const spot = world.map.abundances.find((a) => presence(world, a) > 0)
@@ -70,11 +83,12 @@ function crowdPoint(world: World, hidden: number): Vec2 | null {
 }
 
 function spawnCreature(world: World, view: number) {
+  const { map } = world
   const giant =
     world.tick >= BALANCE.giantGraceSeconds * STEPS_PER_SECOND &&
     !world.npcs.some((c) => SPECIES[c.species].role === 'gigante')
   // O gigante tem lugar garantido, mesmo com a água cheia de presas. Onde ele não cabe, vem uma presa.
-  if (giant && world.npcs.length < BALANCE.maxCreatures && place(world, view, 'bocarra', SPECIES.bocarra.radius[0])) return
+  if (giant && world.npcs.length < BALANCE.maxCreatures && place(world, view, map.giant, SPECIES[map.giant].radius[0])) return
   if (spawnGuard(world, view)) return
   if (world.npcs.length - (world.boss ? 1 : 0) >= spawnTarget(world)) return
   const rival = wantsRival(world) && place(world, view, ...pickRival(world))
@@ -92,9 +106,10 @@ function wantsRival(world: World): boolean {
 }
 
 function pickRival(world: World): readonly [SpeciesId, number] {
-  const kinds = Object.values(SPECIES).filter((s) => s.role === 'rival')
-  const species = kinds[Math.floor(nextFloat(world.rng) * kinds.length)]!
-  return [species.id, between(world.rng, ...BALANCE.rivalRatio) * world.player.radius]
+  const { rivals, top } = world.map
+  const species = rivals[Math.floor(nextFloat(world.rng) * rivals.length)]!
+  // Quem volta já grande a um lugar menor encontra os rivais do tamanho de lá.
+  return [species, between(world.rng, ...BALANCE.rivalRatio) * Math.min(world.player.radius, radiusForLevel(top))]
 }
 
 /** Quem protege um cisto fechado aparece junto dele, sem ninguém ver. */
@@ -118,8 +133,9 @@ function spawnGuard(world: World, view: number): boolean {
 function place(world: World, view: number, species: SpeciesId, radius: number): boolean {
   const { role } = SPECIES[species]
   const giant = role === 'gigante'
-  const hidden = view * 1.05 + radius * 1.3
+  const hidden = outOfSight(world, view) + radius * 1.3
   const at =
+    (SPECIES[species].lurks ? mudPoint(world, hidden, view) : null) ??
     (giant ? null : crowdPoint(world, hidden)) ??
     ringPoint(world, hidden, Math.max(view * BALANCE.spawnViews, view + radius * 3))
   if (!at || !isOpenWater(world, at, radius * 1.3)) return false
@@ -134,16 +150,15 @@ function place(world: World, view: number, species: SpeciesId, radius: number): 
 function pickPrey(world: World): readonly [SpeciesId, number] {
   const [lo, hi] = BALANCE.preyRatio
   const wanted = between(world.rng, lo, hi) * world.player.radius
-  const options = Object.values(SPECIES).filter(
-    (s) => s.role === 'presa' && wanted >= s.radius[0] && wanted <= s.radius[1],
-  )
-  const species = options[Math.floor(nextFloat(world.rng) * options.length)] ?? SPECIES.pingo
+  const kinds = world.map.prey.map((id) => SPECIES[id])
+  const options = kinds.filter((s) => wanted >= s.radius[0] && wanted <= s.radius[1])
+  const species = options[Math.floor(nextFloat(world.rng) * options.length)] ?? kinds[0]!
   return [species.id, clamp(wanted, ...species.radius)]
 }
 
 function addAlga(world: World, pos: Vec2) {
   if (world.foods.length >= BALANCE.maxFoods) return
-  const radius = between(world.rng, ...BALANCE.algaRadius)
+  const radius = between(world.rng, ...BALANCE.algaRadius) * grown(world.player.radius)
   world.foods.push({ id: world.nextId++, kind: 'alga', pos, radius })
 }
 
@@ -152,7 +167,7 @@ function spawnFood(world: World, view: number) {
   const missing = Math.round(BALANCE.openWaterFoods * share) - world.foods.length
   // No começo, enche também a área visível; depois, só fora da tela.
   const first = world.tick === 0
-  const min = first ? world.player.radius * 3 : view * 1.05
+  const min = first ? world.player.radius * 3 : outOfSight(world, view)
   for (let i = 0; i < (first ? missing : Math.min(missing, 3)); i++) {
     const pos = crumbPoint(world, view) ?? ringPoint(world, min, view * BALANCE.spawnViews)
     if (pos) addAlga(world, pos)
@@ -165,5 +180,5 @@ function crumbPoint(world: World, view: number): Vec2 | null {
   if (!spot || nextFloat(world.rng) > BALANCE.crumbShare) return null
   const p = pointAround(world, spot.at, spot.radius, spot.radius * BALANCE.abundanceScent, 1)
   const d = dist(p, world.player.pos)
-  return isOpenWater(world, p) && d > view * 1.05 && d < view * BALANCE.spawnViews ? p : null
+  return isOpenWater(world, p) && d > outOfSight(world, view) && d < view * BALANCE.spawnViews ? p : null
 }

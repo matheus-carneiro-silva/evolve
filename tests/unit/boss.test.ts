@@ -165,3 +165,14 @@ test('na Gota, o Bolhão, a carcaça e as correntes têm lugar próprio', () => 
       for (const s of solid) expect(dist(s.at, p)).toBeGreaterThan(s.radius + width)
     }
 })
+
+test('quem morre na investida renasce parado no ninho, sem ser jogado para fora', () => {
+  const w = lair({}, -8)
+  run(w, 2)
+  w.player.hp = 1
+  const died = run(w, 1).some((e) => e.type === 'playerDied')
+  expect(died).toBe(true)
+  expect(Math.hypot(w.player.vel.x, w.player.vel.y)).toBeLessThan(0.5)
+  run(w, 3)
+  expect(w.map.nests.some((n) => dist(w.player.pos, n.at) < n.radius)).toBe(true)
+})

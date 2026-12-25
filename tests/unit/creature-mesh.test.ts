@@ -1,9 +1,10 @@
 import type { BufferGeometry } from 'three'
 import { expect, test } from 'vitest'
+import { PARTS } from '../../src/content/parts'
 import { SPECIES } from '../../src/content/species'
-import { STARTER_BODY } from '../../src/core/body'
-import type { BodyPlan, Item, PartId, Tier } from '../../src/core/types'
-import { buildCreatureGeometry, buildPartGeometry } from '../../src/render/creature-mesh'
+import { isPaired, STARTER_BODY } from '../../src/core/body'
+import type { BodyPlan, Item, PartId, PlacedPart, Tier } from '../../src/core/types'
+import { buildCreatureGeometry, buildPartGeometry, MOTION } from '../../src/render/creature-mesh'
 
 const read = (g: BufferGeometry, name: string) => {
   const a = g.getAttribute(name)
@@ -14,10 +15,12 @@ const bodies: [string, BodyPlan][] = [
   ...Object.values(SPECIES).map((s): [string, BodyPlan] => [s.id, s.body]),
 ]
 
-test.each(bodies)('%s: malha válida, leve e com faces viradas para fora', (_, body) => {
-  const g = buildCreatureGeometry(body, 1)
+const TIERS: Tier[] = ['comum', 'mutante', 'aberrante']
+const triangles = (g: BufferGeometry) => g.getIndex()!.count / 3
+
+/** Números válidos e cada face virada para o mesmo lado das suas normais. */
+function expectSound(g: BufferGeometry) {
   const index = g.getIndex()!
-  expect(index.count / 3).toBeLessThanOrEqual(2500)
   for (const name of ['position', 'normal', 'color', 'accent', 'motion'])
     expect(Array.from(g.getAttribute(name).array).every(Number.isFinite)).toBe(true)
 
@@ -35,6 +38,88 @@ test.each(bodies)('%s: malha válida, leve e com faces viradas para fora', (_, b
     if (area > 1e-5 && face[0] * mean[0]! + face[1] * mean[1]! + face[2] * mean[2]! <= 0) wrong++
   }
   expect(wrong).toBe(0)
+}
+
+/** Volume de cada superfície solta, medido do próprio centro: negativo se ela estiver do avesso. */
+function volumes(g: BufferGeometry) {
+  const p = read(g, 'position')
+  const index = Array.from(g.getIndex()!.array)
+  const pieces: number[][] = []
+  let top = -1
+  for (let i = 0; i < index.length; i += 3) {
+    const tri = index.slice(i, i + 3)
+    if (Math.min(...tri) > top) pieces.push([])
+    pieces.at(-1)!.push(...tri)
+    top = Math.max(top, ...tri)
+  }
+  return pieces.map((piece) => {
+    const mid = [0, 1, 2].map((k) => piece.reduce((sum, i) => sum + p[i]![k]!, 0) / piece.length)
+    let sum = 0
+    for (let i = 0; i < piece.length; i += 3) {
+      const [a, b, c] = [0, 1, 2].map((j) => p[piece[i + j]!]!.map((x, k) => x - mid[k]!)) as [number[], number[], number[]]
+      sum += a[0]! * (b[1]! * c[2]! - b[2]! * c[1]!) + a[1]! * (b[2]! * c[0]! - b[0]! * c[2]!) + a[2]! * (b[0]! * c[1]! - b[1]! * c[0]!)
+    }
+    return sum
+  })
+}
+
+test.each(bodies)('%s: malha válida, leve e com faces viradas para fora', (_, body) => {
+  const g = buildCreatureGeometry(body, 1)
+  expect(triangles(g)).toBeLessThanOrEqual(2500)
+  expectSound(g)
+})
+
+const everySlot = (Object.keys(PARTS) as PartId[]).flatMap((part) => PARTS[part].slots.map((slot) => [part, slot] as const))
+
+test.each(everySlot)('%s em %s: aparece, é leve e tem faces para fora', (part, slot) => {
+  const bare = triangles(buildCreatureGeometry({ ...STARTER_BODY, parts: [] }, 1))
+  const spots: PlacedPart['at'][] =
+    slot === 'edge'
+      ? [0, 1.2, 2.4, Math.PI].map((angle) => ({ on: 'edge', angle }))
+      : [{ on: 'back', x: 0.4, y: 0.5 }, { on: 'back', x: 0, y: 0 }]
+  for (const at of spots)
+    for (const scale of [0.7, 1.4]) {
+      const worn: PlacedPart = { uid: 1, part, at, rot: 0.4, scale, item: null }
+      const g = buildCreatureGeometry({ ...STARTER_BODY, parts: [worn] }, 1)
+      const each = (triangles(g) - bare) / (isPaired(worn) ? 2 : 1)
+      expect(each).toBeGreaterThanOrEqual(30)
+      expect(each).toBeLessThanOrEqual(270)
+      expectSound(g)
+      expect(Math.min(...volumes(g))).toBeGreaterThan(0)
+    }
+})
+
+test.each(Object.keys(PARTS) as PartId[])('%s avulsa: válida em todos os tipos e detalhes', (part) => {
+  for (const tier of TIERS)
+    for (const detail of [0.35, 1]) {
+      const g = buildPartGeometry(part, tier, detail)
+      expect(triangles(g)).toBeGreaterThanOrEqual(30)
+      expectSound(g)
+      expect(Math.min(...volumes(g))).toBeGreaterThan(0)
+    }
+})
+
+test('as caudas duplas batem como cauda e a antena balança inteira', () => {
+  const motion = (part: PartId) => {
+    const a = buildPartGeometry(part, 'comum', 1).getAttribute('motion')
+    return Array.from({ length: a.count }, (_, i) => ({ kind: a.getX(i), amount: a.getY(i) }))
+  }
+  const tails = motion('caudadupla')
+  expect(tails.every((m) => m.kind === MOTION.tail)).toBe(true)
+  expect(Math.min(...tails.map((m) => m.amount))).toBeLessThan(0.01)
+  expect(Math.max(...tails.map((m) => m.amount))).toBeGreaterThan(0.9)
+  expect(motion('antena').every((m) => m.kind === MOTION.fin)).toBe(true)
+})
+
+test('o ferrão é mais comprido e mais fino que o espinho', () => {
+  const size = (part: PartId) => {
+    const p = read(buildPartGeometry(part, 'comum', 1), 'position')
+    return [0, 1].map((k) => Math.max(...p.map((v) => v[k]!)) * 2) as [number, number]
+  }
+  const [long, wide] = size('ferrao')
+  const [short, thick] = size('espinho')
+  expect(long).toBeGreaterThan(short * 1.5)
+  expect(wide / long).toBeLessThan((thick / short) * 0.7)
 })
 
 test('o corpo tem volume e as normais apontam para fora dele', () => {

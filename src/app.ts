@@ -1,18 +1,20 @@
 import '@fontsource/baloo-2/latin-500.css'
 import '@fontsource/baloo-2/latin-700.css'
 import './ui/style.css'
+import { createAudio } from './audio/player'
 import { runBench } from './bench'
-import { GOTA } from './content/maps/gota'
+import { MAPS, openMaps } from './content/maps'
 import { TANQUE } from './content/maps/tanque'
 import { FixedClock } from './core/clock'
 import { takenCysts } from './core/cysts'
+import { radiusForLevel } from './core/growth'
 import { itemName, newPlayer } from './core/items'
 import { step } from './core/step'
-import type { GameEvent, Intent, PlayerState, World } from './core/types'
+import { STARTER_BODY } from './core/body'
+import type { BossId, GameEvent, Intent, MapId, PlayerState, World } from './core/types'
 import { createWorld, setBuild } from './core/world'
 import { openEditor } from './editor/editor'
 import { createCloud } from './platform/cloud'
-import type { Conflict } from './platform/cloud'
 import { loadNative } from './platform/host'
 import { createInput } from './platform/input'
 import { createLifecycle } from './platform/lifecycle'
@@ -31,7 +33,10 @@ import { TEXT } from './ui/strings'
 
 type Screen = 'inicio' | 'carregando' | 'jogo' | 'pausa' | 'editor' | 'teste'
 
-const BOSS_HINT = 'rumo-ao-chefe'
+const BOSS_CALL = {
+  bolhao: { level: 5, id: 'rumo-ao-chefe', text: TEXT.toBoss },
+  sugador: { level: 9, id: 'rumo-ao-sugador', text: TEXT.toSucker },
+}
 
 async function start() {
   const root = document.querySelector<HTMLElement>('#app')!
@@ -42,10 +47,8 @@ async function start() {
   const kv = native?.storage ?? browserStorage
   const local = createSaveStore(kv)
   const cloudUrl = import.meta.env.MODE === 'test' ? location.origin : import.meta.env.VITE_CLOUD_URL
-  /** Jogos mudados em dois aparelhos, à espera da escolha na tela inicial. */
-  let conflicts: Conflict[] = []
   const cloud = cloudUrl
-    ? createCloud({ kv, local, url: cloudUrl, fetch: (url, init) => fetch(url, init), now: Date.now, onConflict: (c) => (conflicts = [...conflicts, c]) })
+    ? createCloud({ kv, local, url: cloudUrl, fetch: (url, init) => fetch(url, init), now: Date.now })
     : null
   const store = cloud ?? local
   const settings = await loadSettings(kv)
@@ -57,6 +60,10 @@ async function start() {
     return
   }
   renderer.setReducedMotion(settings.reducedMotion)
+  const audio = createAudio({})
+  audio.volumes(settings)
+  // O navegador só deixa tocar depois de um toque, e às vezes pede outro ao voltar do segundo plano.
+  for (const touch of ['pointerdown', 'pointerup', 'touchend', 'keydown', 'click']) addEventListener(touch, () => audio.unlock(), { capture: true, passive: true })
   const fit = () => renderer.resize(innerWidth, innerHeight, devicePixelRatio)
   addEventListener('resize', fit)
   fit()
@@ -67,8 +74,13 @@ async function start() {
 
   const apkLink = import.meta.env.VITE_APK === '1' && !native
   let screen: Screen = 'inicio'
+  /** Cistos já abertos nos outros ambientes. */
+  let elsewhere: string[] = []
+  /** Passo em que a cena final aparece. */
+  let finaleAt = 180
   let world = freshWorld()
-  let game: { slot: Slot; hints: string[] } | null = null
+  let game: { slot: Slot; hints: string[]; visited: MapId[]; finished: boolean } | null = null
+
   let storageWarned = false
   let editor: ReturnType<typeof openEditor> | null = null
   /** Mundo de verdade, guardado enquanto se experimenta o corpo no tanque. */
@@ -83,19 +95,45 @@ async function start() {
     quit: () => void quit(),
     leaveUnsaved: () => void leave(),
     cloud,
-    reload: () => void home(),
+    reload: () => void (screen === 'inicio' && home()),
+    tap: () => audio.tap('toque'),
     bench: () => location.assign('?cena=fartura'),
     change(next) {
       renderer.setQuality(next.light ? 'leve' : 'bonito')
       renderer.setReducedMotion(next.reducedMotion)
+      audio.volumes(next)
       void saveSettings(kv, next)
     },
   })
-  const hud = createHud(root, { pause, ability: () => input.press(), mate: call, endTest })
+  const hud = createHud(root, { pause, ability: () => input.press(), mate: call, endTest, travel })
 
   function freshWorld(saved?: SaveV2): World {
     const player = saved?.player ?? newPlayer()
-    return createWorld(GOTA, player, Date.now() | 0, saved?.at.nest, saved?.cysts, saved?.bosses)
+    const bosses = saved?.bosses ?? []
+    const place = openMaps(bosses).find((id) => id === saved?.at.map) ?? 'gota'
+    return enter(place, player, bosses, saved?.cysts ?? [], saved?.at.nest)
+  }
+
+  /** Abre um ambiente. Cada um guarda os cistos que já foram abertos nele. */
+  function enter(place: MapId, player: PlayerState, bosses: readonly BossId[], taken: readonly string[], nest?: string): World {
+    const map = MAPS[place]
+    elsewhere = taken.filter((id) => !map.cysts.some((c) => c.id === id))
+    finaleAt = 180
+    return createWorld(map, player, Date.now() | 0, nest, taken, bosses)
+  }
+
+  function travel() {
+    if (screen !== 'jogo' || !world.inNest) return
+    screen = 'pausa'
+    input.reset()
+    hud.hush()
+    menus.travel(world.map.id, openMaps(world.bosses), (to) => {
+      world = enter(to, world.state, world.bosses, [...elsewhere, ...takenCysts(world)], MAPS[to].arrival)
+      if (game && !game.visited.includes(to)) game.visited.push(to)
+      resume()
+      hud.notice(TEXT.arrived[to], 8)
+      void save()
+    })
   }
 
   /** Um espaço que falha ao ler não esconde os outros, e nunca passa por vazio. */
@@ -107,44 +145,50 @@ async function start() {
     }))
   }
 
-  async function home() {
+  /** `again` só atualiza a tela inicial, se a pessoa ainda estiver nela. */
+  async function home(again = false) {
     screen = 'inicio'
     hud.visible(false)
     let slots = await readSlots()
+    if (screen !== 'inicio' || (again && !menus.atHome())) return
     const blocked = slots.every((s) => s.result.status === 'indisponivel')
     // Sem armazenamento nenhum, não há jogo guardado para proteger.
     if (blocked) slots = slots.map(({ slot }) => ({ slot, result: { status: 'vazio' } }))
     menus.home(slots, apkLink)
-    const [conflict] = conflicts
-    if (conflict) {
-      conflicts = conflicts.slice(1)
-      menus.conflict(
-        conflict,
-        // Deixou para depois: pergunta de novo na próxima vez que voltar ao início.
-        () => {
-          conflicts = [...conflicts, conflict]
-          menus.home(slots, apkLink)
-        },
-      )
-    }
     const broken = slots.find((s) => s.result.status === 'ilegivel')
     if (broken) hud.notice(TEXT.unreadable(broken.slot), 12)
     if (blocked) {
       storageWarned = true
       hud.notice(TEXT.noStorage, 12)
     }
+    const [conflict] = (await cloud?.pending().catch(() => [])) ?? []
+    // Voltar deixa para depois: pergunta de novo na próxima vez que chegar ao início.
+    if (conflict && screen === 'inicio' && menus.atHome()) menus.conflict(conflict, () => menus.home(slots, apkLink))
+  }
+
+  let lookedAt = -Infinity
+  /** Procura na nuvem o que mudou em outro aparelho. */
+  const look = () => {
+    lookedAt = performance.now()
+    return cloud?.refresh().catch(() => {})
   }
 
   async function play(slot: Slot, fresh: boolean) {
     // Toques repetidos enquanto carrega não abrem o jogo de novo.
     if (screen !== 'inicio') return
     screen = 'carregando'
+    // Quem jogou em outro aparelho continua de lá, se a nuvem responder logo.
+    if (!fresh && cloud?.code() && performance.now() - lookedAt > 20_000) await Promise.race([look(), new Promise((r) => setTimeout(r, 2500))])
+    // Só agora: um espaço aberto não recebe o que vem da nuvem.
     cloud?.playing(slot)
     const loaded = fresh ? null : await store.load(slot).catch(() => null)
-    if (!fresh && !loaded) return home()
+    if (!fresh && !loaded) {
+      cloud?.playing(null)
+      return home()
+    }
     const saved = loaded && 'data' in loaded ? loaded.data : undefined
     world = freshWorld(saved)
-    game = { slot, hints: saved?.hints ?? [] }
+    game = { slot, hints: saved?.hints ?? [], visited: saved?.visited ?? [world.map.id], finished: saved?.finished ?? false }
     resume()
     hud.visible(true)
     if (loaded?.status === 'recuperado') hud.notice(TEXT.recovered)
@@ -159,12 +203,12 @@ async function start() {
       version: 2,
       savedAt: Date.now(),
       player: { ...world.state },
-      cysts: takenCysts(world),
+      cysts: [...elsewhere, ...takenCysts(world)],
       bosses: world.bosses,
       hints: game.hints,
-      visited: [world.map.id],
+      visited: game.visited,
       at: { map: world.map.id, nest: world.lastNest },
-      finished: false,
+      finished: game.finished,
     }
     try {
       await store.save(game.slot, data)
@@ -237,6 +281,21 @@ async function start() {
     screen = 'editor'
   }
 
+  function finale() {
+    game!.finished = true
+    void save()
+    screen = 'pausa'
+    input.reset()
+    hud.hush()
+    const { body, items, level, dnaEarned, tree } = world.state
+    menus.finale({
+      now: renderer.portrait(body, items),
+      then: renderer.portrait(STARTER_BODY, []),
+      scale: radiusForLevel(1) / radiusForLevel(level),
+      sum: TEXT.finaleSum(level, Math.floor(dnaEarned), tree.length, items.length),
+    })
+  }
+
   function resume() {
     screen = 'jogo'
     calling = false
@@ -261,9 +320,10 @@ async function start() {
 
   function onEvents(events: GameEvent[]) {
     renderer.react(events)
-    const beat = events.some((e) => e.type === 'bossDefeated')
+    const beat = events.find((e) => e.type === 'bossDefeated')
     if (beat) {
-      hud.notice(TEXT.beatBoss, 14)
+      hud.notice(TEXT.beatBoss[beat.boss], 14)
+      finaleAt = world.tick + 180
       void save()
     }
     for (const e of events) {
@@ -276,9 +336,10 @@ async function start() {
       if (e.type === 'bagFull') hud.notice(TEXT.bagFull)
       if (e.type === 'playerDied') hud.fallen(e.eaten)
       if (e.type === 'respawned') hud.risen()
-      if (e.type === 'levelUp' && e.level === 5 && game && !game.hints.includes(BOSS_HINT)) {
-        game.hints.push(BOSS_HINT)
-        hud.notice(TEXT.toBoss, 10)
+      const call = e.type === 'levelUp' && world.boss && BOSS_CALL[world.boss.id]
+      if (call && e.level === call.level && game && !game.hints.includes(call.id)) {
+        game.hints.push(call.id)
+        hud.notice(call.text, 10)
       }
       if (e.type === 'won' && !hud.busy) hud.notice(TEXT.won(e.dna), 2.5)
     }
@@ -318,12 +379,16 @@ async function start() {
   })
   /** O jogo saiu da frente da pessoa. */
   function away() {
+    audio.pause()
     editor?.interrupt()
     endTest()
     pause()
     void save().then(() => cloud?.flush())
   }
-  createLifecycle({ pause: away, resume: () => {} })
+  createLifecycle({ pause: away, resume: () => {
+    audio.resume()
+    if (screen === 'inicio') void look()?.then(() => void (screen === 'inicio' && menus.atHome() && home(true)))
+  } })
 
   let last = performance.now()
   let frames = 0
@@ -334,18 +399,30 @@ async function start() {
     const { steps, alpha } = clock.advance(screen === 'pausa' || screen === 'editor' ? 0 : now - last)
     last = now
     // O encontro pode abrir o editor no meio dos passos deste quadro.
+    const heard: GameEvent[] = []
+    const { id } = world.player
     for (let i = 0; i < steps && screen !== 'editor'; i++) {
-      if (screen === 'jogo') onEvents(step(world, readIntent()))
+      if (screen === 'jogo') {
+        const events = step(world, readIntent())
+        heard.push(...events)
+        onEvents(events)
+      }
       else if (screen === 'teste') {
-        renderer.react(step(world, input.read()))
+        const events = step(world, input.read())
+        heard.push(...events)
+        renderer.react(events)
         // No tanque ninguém sobe de nível.
         world.state.growth = waiting!.state.growth
       } else step(world, wander(world))
     }
+    audio.play(heard, id)
+    audio.update(screen === 'jogo' || screen === 'teste' ? world : null)
     if (screen === 'editor') editor!.draw(now / 1000)
     else renderer.draw(world, alpha, now / 1000)
     if (screen === 'jogo' || screen === 'teste') hud.update(world)
     if (screen === 'jogo') teach()
+    // Quem saiu antes de ver o final o encontra ao voltar.
+    if (screen === 'jogo' && game && !game.finished && world.bosses.includes('sugador') && world.tick >= finaleAt) finale()
     frames++
     if (now - since > 500) {
       hud.fps(settings.showFps ? Math.round((frames * 1000) / (now - since)) : null)
@@ -359,8 +436,9 @@ async function start() {
     Object.assign(window, { __evolve: { world: () => world, screen: () => screen } })
   await home()
   frame()
+  lookedAt = performance.now()
   void cloud?.open().then(() => {
-    if (screen === 'inicio' && menus.atHome()) void home()
+    if (screen === 'inicio' && menus.atHome()) void home(true)
   })
 }
 

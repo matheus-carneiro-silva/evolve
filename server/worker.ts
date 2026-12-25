@@ -51,13 +51,14 @@ async function put(request: Request, db: Database, owner: string, slot: number, 
 
   const base = body.baseRev as number
   const text = JSON.stringify(data)
+  // Começa pela hora: um código apagado e recriado nunca repete uma revisão que alguém ainda lembre.
   const now = Date.now()
   // Um só comando confere a revisão e grava: dois aparelhos ao mesmo tempo não passam os dois.
   const { meta } = await (base === 0
-    ? db.prepare('INSERT INTO saves (code_hash, slot, rev, data, updated_at) VALUES (?, ?, 1, ?, ?) ON CONFLICT DO NOTHING').bind(owner, slot, text, now)
+    ? db.prepare('INSERT INTO saves (code_hash, slot, rev, data, updated_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING').bind(owner, slot, now, text, now)
     : db.prepare('UPDATE saves SET rev = rev + 1, data = ?, updated_at = ? WHERE code_hash = ? AND slot = ? AND rev = ?').bind(text, now, owner, slot, base)
   ).run()
-  if (meta.changes) return json({ rev: base + 1 })
+  if (meta.changes) return json({ rev: base === 0 ? now : base + 1 })
   const { results } = await db.prepare('SELECT slot, rev, data, updated_at FROM saves WHERE code_hash = ? AND slot = ?').bind(owner, slot).all<Row>()
   return json(results[0] ? shown(results[0]) : { slot, rev: 0, data: null, updatedAt: 0 }, 409)
 }

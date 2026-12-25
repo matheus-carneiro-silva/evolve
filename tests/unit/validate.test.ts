@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest'
+import { GOTA } from '../../src/content/maps/gota'
 import { PARTS } from '../../src/content/parts'
 import { STARTER_BODY } from '../../src/core/body'
 import { newPlayer, STARTERS } from '../../src/core/items'
@@ -12,6 +13,7 @@ const wear = (part: PartId, scale = 1): BodyPlan => ({
   parts: [...STARTER_BODY.parts, { uid: 9, part, at: { on: 'edge', angle: 1.4 }, rot: 0, scale, item: 1 }],
 })
 const who = (part: PartId, tree: string[] = []): PlayerState => ({ ...newPlayer(), items: [item(part)], tree })
+const GOTA_PARTS = new Set<PartId>([...GOTA.cysts.map((c) => c.part), 'placa', 'cilios'])
 const FOUND = (Object.keys(PARTS) as PartId[]).filter((p) => !STARTERS.includes(p))
 
 describe('requisitos', () => {
@@ -40,7 +42,7 @@ describe('requisitos', () => {
           const needs = needsOf(part, item(part, tier), scale)
           const buy = buyFor([], needs)
           expect(missing(needs, traitsOf(buy)), `${part} ${tier}`).toEqual({})
-          expect(treeCost(buy)).toBeLessThanOrEqual(540)
+          expect(treeCost(buy)).toBeLessThanOrEqual(GOTA_PARTS.has(part) ? 540 : 1200)
         }
   })
 })

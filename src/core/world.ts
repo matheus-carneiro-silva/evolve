@@ -3,6 +3,7 @@ import { newBlock } from './abundance'
 import { newBoss } from './boss'
 import { Grid } from './grid'
 import { radiusForLevel } from './growth'
+import { newRubble } from './rubble'
 import { deriveStats } from './stats'
 import type { BossId, Creature, CystId, MapDef, NestId, PlayerState, Vec2, World } from './types'
 
@@ -27,6 +28,7 @@ export function makeCreature(
     hp: BALANCE.life,
     hurtAt: -1e6,
     poison: null,
+    stunUntil: 0,
   }
 }
 
@@ -52,10 +54,12 @@ export function createWorld(map: MapDef, player: PlayerState, seed: number, nest
     pickups: [],
     boss,
     bosses: [...bosses],
+    rubble: newRubble(map),
+    clouds: [],
     strikes: new Map(),
     bagWarnAt: 0,
-    creatureGrid: new Grid(4),
-    foodGrid: new Grid(4),
+    creatureGrid: new Grid(4 * map.scale),
+    foodGrid: new Grid(4 * map.scale),
     spawning: true,
     lastNest: nest.id,
     inNest: nest.id,

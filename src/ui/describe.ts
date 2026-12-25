@@ -17,13 +17,14 @@ export const nameOf = ({ part, item }: Offer) => (item ? itemName(item) : PARTS[
 export const percent = (value: number) => `${value > 0 ? '+' : '−'}${Math.abs(Math.round(value * 100))}%`
 
 /** O que a peça faz além dos números. */
-export const rulesOf = ({ item }: Offer) =>
-  (item?.bonuses ?? [])
-    .flatMap(({ id }) => {
+export const rulesOf = ({ part, item }: Offer) =>
+  [
+    ...(TEXT.parts[part] ? [TEXT.parts[part]] : []),
+    ...(item?.bonuses ?? []).flatMap(({ id }) => {
       const effect = BONUSES[id]?.effect
       return effect && 'rule' in effect ? [TEXT.rules[effect.rule]] : []
-    })
-    .join(' ')
+    }),
+  ].join(' ')
 
 const list = (needs: Needs) =>
   (Object.entries(needs) as [Trait, number][]).map(([trait, n]) => `${n} de ${TEXT.traits[trait]}`).join(' e ')

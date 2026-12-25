@@ -227,7 +227,7 @@ Raio do jogador: `0,5 × 1,4^(nível − 1)`. Níveis 1 a 5 na Gota, 6 a 10 na P
 - **O gigante da Gota tem raio 3,6:** engole você até o nível 5 e vira presa no nível 9. O da Poça tem raio 20 e continua ameaça até o nível 10.
 - **Velocidade:** `5 × (raio / 0,5)^0,7`. A das outras criaturas é uma fração da velocidade base do jogador naquele nível (presas 0,7; gigante 0,8), para um gigante assustar sem ser impossível de fugir.
 - **Comida pequena:** rende `raio da comida ÷ (0,15 × seu raio)`, entre 5% e 100%.
-- **Crescimento para subir:** 50, 100, 160 e 230 pontos na Gota, o que dá cerca de 12 min a um robô; os da Poça serão calibrados do mesmo jeito. Alga rende 1, pedaço de carne rende 3.
+- **Crescimento para subir:** 50, 100, 160 e 230 pontos na Gota, o que dá cerca de 12 min a um robô; na Poça, 270 (do 6 ao 7), 320, 350 e 360, medidos do mesmo jeito: 18 a 33 min para um robô. Alga rende 1, pedaço de carne rende 3.
 - **DNA:** comer dá 50% do crescimento em DNA; criatura vencida em luta dá 10 na Gota e 12 na Poça; Bolhão 100, Sugador 200. A vitória dá DNA mesmo a quem não come carne.
 - **Conta de referência:** perto de 430 de DNA ao sair da Gota, ou 14 passivas simples; perto de 1.550 ao fim da Poça, ou 27 passivas com 5 notáveis e uma mutação.
 - **Câmera:** altura proporcional ao raio, com transição de 1,5 s ao subir. O mundo encolhe na tela e o jogador mantém o mesmo tamanho aparente. Mostra a mesma área em pé e deitado, para nenhuma orientação ter vantagem.
@@ -285,7 +285,7 @@ Mapas são círculos com correnteza na borda que empurra de volta. Raio 140 na G
 - **Correntes:** faixas com direção e força, somadas à velocidade. Nunca mais fortes que 70% da velocidade do jogador.
 - **Lama:** velocidade −40%, esconde caçadores.
 - **Acasalar** (`core/mate.ts`): `Intent.mate` cria `World.mate`, fora da lista de criaturas: ninguém o come e ele não colide. Entra fora da tela, pelo lado com menos obstáculos, a 1,8 vez a velocidade do jogador. A dança dura 2,6 s, com o jogador parado e protegido até 3 s depois, e termina no evento `mated`, que abre o editor. Se o jogador morre antes, o par some. Descanso de 3 s entre um e outro.
-- **Ninho:** ao entrar, salva e recupera a vida. Um menu leva a ambientes já visitados.
+- **Ninho:** ao entrar, salva e recupera a vida. O botão Viajar leva aos outros ambientes abertos.
 
 ## 10. Chefes
 
@@ -296,7 +296,8 @@ Mapas são círculos com correnteza na borda que empurra de volta. Raio 140 na G
 | Defesa fora disso | 90% | 90% |
 | Vida | 160 | 320 |
 
-- São máquinas de estado em `core/boss/`, com `update(boss, world): GameEvent[]`.
+- São máquinas de estado em `core/boss.ts`.
+- O Sugador engole pela ponta da tromba e só anda pelos 55% centrais da arena: na beirada não sobraria espaço para uma pedra entre ele e o jogador.
 - As pedras do Sugador são empurradas pelo corpo do jogador e pela própria sucção.
 - Quem se aproxima da arena sem nenhuma fonte de dano recebe um aviso e pode seguir mesmo assim.
 - Sair da arena ou morrer reinicia a luta. A arena não tranca.
@@ -395,7 +396,7 @@ O aparelho é a fonte principal; a nuvem é cópia. `platform/cloud.ts` envolve 
 
 ## 15. Som
 
-Efeitos e música são sintetizados. A música tem três camadas por ambiente: base, tensão (perto de ameaças ou de fartura) e chefe. Volumes separados. O som só começa no primeiro toque, como os navegadores exigem, e para em segundo plano.
+Efeitos e música são sintetizados. A música tem três camadas por ambiente: base, tensão (perto de ameaças ou com pouca vida) e chefe. Volumes de música e efeitos separados, nas opções. O som só começa no primeiro toque, como os navegadores exigem, e para em segundo plano.
 
 ## 16. Testes
 

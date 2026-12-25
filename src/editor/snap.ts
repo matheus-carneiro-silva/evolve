@@ -19,5 +19,6 @@ export function snap(body: BodyPlan, part: PartId, point: Vec2): PlacedPart['at'
   if (PARTS[part].slots.includes('back') && depth < BACK) return { on: 'back', x, y: y < 0.08 ? 0 : y }
   const angle = Math.atan2(y, x)
   if (depth > 1 && dist(edgePoint(body, angle), { x: point.x, y: Math.abs(point.y) }) > GRAB) return null
-  return { on: 'edge', angle: angle < CENTER ? 0 : angle > Math.PI - CENTER ? Math.PI : angle }
+  const { front = Math.PI } = PARTS[part]
+  return { on: 'edge', angle: Math.min(front, angle < CENTER ? 0 : angle > Math.PI - CENTER ? Math.PI : angle) }
 }

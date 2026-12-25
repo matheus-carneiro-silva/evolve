@@ -218,7 +218,7 @@ test('mutações: fotossíntese cura e não come carne; casca viva tira o jato; 
   const jet = wearing(placed('jato', 180))
   expect(newWorld({ body: jet, tree: ['m-mut'] }).stats.ability).toBeNull()
   const wild = newWorld({ body: jet, tree: ['t-mut'] })
-  expect(wild.stats.ability).toEqual({ part: 'jato', seconds: 0.4, recharge: 2 })
+  expect(wild.stats.ability).toMatchObject({ part: 'jato', seconds: 0.4, recharge: 2 })
   expect(wild.player.hp).toBeCloseTo(70)
 })
 

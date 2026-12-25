@@ -11,11 +11,10 @@ export const BALANCE = {
   turnRate: 5,
   /** Faixa junto da borda em que a correnteza empurra de volta, como fração do raio do mapa. */
   borderBand: 0.1,
-  /** Crescimento total para chegar aos níveis 2, 3, 4 e 5. */
-  levelThresholds: [50, 150, 310, 540],
-  /** Parte do crescimento de comer que vira DNA, e DNA de cada vitória. */
+  /** Crescimento total para chegar a cada nível, a partir do 2. O 6 vem do Bolhão e recomeça do piso do 5. */
+  levelThresholds: [50, 150, 310, 540, 540, 810, 1130, 1480, 1840],
+  /** Parte do crescimento de comer que vira DNA. */
   dnaShare: 0.5,
-  winDna: 10,
   life: 100,
   /** Segundos sem dano até a vida voltar, e quanto dela volta por segundo. */
   healDelay: 5,
@@ -50,7 +49,29 @@ export const BALANCE = {
   /** Correnteza no meio da faixa, como fração da velocidade do jogador. */
   currentShare: 0.55,
   boss: { aim: 1.2, puff: 0.8, charge: 1.1, tired: 3, block: 0.9, damage: 25, puffDamage: 8, speed: 2.1, size: 1.28, dna: 100, leave: 1.7 },
+  sucker: {
+    /** Segundos de cada fase. */
+    suck: 4, spit: 0.7, move: 2, choke: 4,
+    /** Sucção: alcance em raios dele, meia abertura, giro por segundo e força em relação ao nado do jogador. */
+    reach: 6, half: 0.6, turn: 0.9, pull: 0.8, rockPull: 1.1,
+    /** Até onde se afasta do meio da arena, como fração dela. */
+    roam: 0.55,
+    damage: 25, spitDamage: 12, block: 0.9, speed: 0.9, dna: 200, leave: 1.6,
+  },
   bossOdds: { comum: 0, mutante: 0, aberrante: 1 },
+  /** Lama: quanto se nada nela, e quanto da visão alcança quem está dentro. */
+  mudSpeed: 0.6,
+  mudSight: 0.25,
+  /** A quantos raios se enxerga quem está na lama. */
+  mudReveal: 2.5,
+  /** Veneno: raio de cada nuvem em raios do jogador, duração, dano por segundo e lentidão de quem gruda. */
+  cloud: { radius: 1.2, seconds: 3, damage: 10, every: 6, sticky: 0.6 },
+  /** Choque: alcance em raios, dano, paralisia e cura por atingido de quem drena. */
+  shock: { reach: 2.5, damage: 15, stun: 1.2, drain: 5 },
+  /** Golpe por trás de quem tem mira. */
+  aimBonus: 1.5,
+  /** Quanto as pedras soltas perdem de velocidade por segundo. */
+  rubbleDrag: 1.6,
   engulfRatio: 0.55,
   /** O mesmo, para quem tritura. */
   crushRatio: 0.62,
@@ -121,6 +142,8 @@ export const BALANCE = {
   treeBase: 8,
   treeStep: 3,
   treeExtra: { notavel: 20, mutacao: 60 },
+  /** Nenhuma peça pede mais do que isto de uma característica: uma região da árvore dá 20. */
+  maxNeed: 18,
   /** Requisito a mais na característica principal. */
   tierNeeds: { comum: 0, mutante: 2, aberrante: 4 },
   /** DNA que uma peça desfeita devolve. */

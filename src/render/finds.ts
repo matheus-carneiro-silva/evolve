@@ -1,21 +1,21 @@
-import { ExtrudeGeometry, Shape, SphereGeometry } from 'three'
+import { ExtrudeGeometry, PlaneGeometry, Shape, SphereGeometry } from 'three'
 import { BALANCE } from '../content/balance'
 import { SPECIES } from '../content/species'
 import { STEPS_PER_SECOND } from '../core/clock'
 import { STARTERS } from '../core/items'
 import { nextFloat } from '../core/rng'
-import type { GameEvent, PartId, World } from '../core/types'
+import { grown } from '../core/growth'
+import { shockReach } from '../core/abilities'
+import type { GameEvent, MapDef, PartId, World } from '../core/types'
 import { Batch, blobBatch, rgb } from './batch'
 import { buildPartGeometry } from './creature-mesh'
-import { blobMaterial, bubbleMaterial, creatureMaterial } from './materials'
+import { blobMaterial, bubbleMaterial, creatureMaterial, veilMaterial } from './materials'
 import type { QualitySettings } from './quality'
 
 const GLOW = { comum: rgb('#fff3c4'), mutante: rgb('#8dffcf'), aberrante: rgb('#ff8ae2') }
 const LIFE = 0.9
 /** O que as criaturas podem soltar. */
-const DROPS = Object.values(SPECIES)
-  .flatMap((s) => s.body.parts.map((p) => p.part))
-  .filter((p) => !STARTERS.includes(p))
+const dropsOf = ({ rivals }: MapDef) => rivals.flatMap((id) => SPECIES[id].body.parts.map((p) => p.part)).filter((p) => !STARTERS.includes(p))
 
 interface Fizz {
   x: number
@@ -40,7 +40,7 @@ function heartGeometry() {
 export function createFinds(world: World, quality: QualitySettings) {
   const skin = creatureMaterial()
   const parts = new Map<PartId, Batch>(
-    [...new Set([...world.map.cysts.map((c) => c.part), ...DROPS])].map((part) => [
+    [...new Set([...world.map.cysts.map((c) => c.part), ...dropsOf(world.map)])].map((part) => [
       part,
       new Batch(buildPartGeometry(part, 'comum', quality.npcDetail), skin, 8, { mood: 4, look: 2 }),
     ]),
@@ -50,12 +50,16 @@ export function createFinds(world: World, quality: QualitySettings) {
   const glow = blobBatch(blobMaterial(1, 0), 24, 6)
   const hearts = new Batch(heartGeometry(), blobMaterial(1, 0), 8, { tint: 3, tint2: 3, phase: 1 })
   hearts.mesh.renderOrder = 3
-  const all = [...parts.values(), glow, bubbles, hearts]
+  const ring = new Batch(new PlaneGeometry(1, 1), veilMaterial(), 1, { veil: 4, hollow: 1 })
+  ring.mesh.renderOrder = 3
+  const all = [...parts.values(), glow, bubbles, hearts, ring]
   const rng = { state: 9 }
   let fizz: Fizz[] = []
   /** Onde cada criatura estava no último quadro: quem morre já saiu do mundo quando a notícia chega. */
   const seen = new Map<number, { x: number; y: number; radius: number }>()
   let now = 0
+  /** Quando foi a última descarga. */
+  let shock = -9
 
   /** Bolhas saindo de um ponto; sem direção, para todos os lados. */
   function burst(x: number, y: number, size: number, angle: number | null) {
@@ -72,7 +76,11 @@ export function createFinds(world: World, quality: QualitySettings) {
     react(events: readonly GameEvent[]) {
       const { player } = world
       for (const e of events) {
-        if (e.type === 'abilityUsed')
+        if (e.type === 'abilityUsed' && e.part === 'choque') {
+          burst(player.pos.x, player.pos.y, player.radius, null)
+          shock = now
+        }
+        if (e.type === 'abilityUsed' && e.part === 'jato')
           burst(player.pos.x - Math.cos(player.angle) * player.radius, player.pos.y - Math.sin(player.angle) * player.radius, player.radius, player.angle + Math.PI)
         const lost = e.type === 'died' && e.by === player.id && seen.get(e.id)
         if (lost) burst(lost.x, lost.y, lost.radius, null)
@@ -97,12 +105,13 @@ export function createFinds(world: World, quality: QualitySettings) {
       })
       for (const { item, pos } of world.pickups) {
         if (!near(pos)) continue
-        const size = 1.1 + 0.08 * Math.sin(seconds * 3)
+        const k = grown(world.player.radius)
+        const size = (1.1 + 0.08 * Math.sin(seconds * 3)) * k
         parts.get(item.part)?.add(pos.x, pos.y, 0.3, seconds * 0.9, size, size, size, still)
         const look = { tint: GLOW[item.tier], tint2: GLOW[item.tier], phase: [0] }
-        for (let k = 0; k < 6; k++) {
-          const a = (k / 6) * 2 * Math.PI - seconds
-          glow.add(pos.x + Math.cos(a) * 1.25, pos.y + Math.sin(a) * 1.25, 0, 0, 0.11, 0.11, 0.11, look)
+        for (let j = 0; j < 6; j++) {
+          const a = (j / 6) * 2 * Math.PI - seconds
+          glow.add(pos.x + Math.cos(a) * 1.25 * k, pos.y + Math.sin(a) * 1.25 * k, 0, 0, 0.11 * k, 0.11 * k, 0.11 * k, look)
         }
       }
       fizz = fizz.filter((f) => seconds - f.born < LIFE)
@@ -113,6 +122,11 @@ export function createFinds(world: World, quality: QualitySettings) {
         bubbles.add(f.x + f.vx * glide, f.y + f.vy * glide, 0.1, 0, s, s, s, { bubble: [0, 1 - t / LIFE, f.size * 90] })
       }
       const { mate, player } = world
+      const wave = (seconds - shock) / 0.45
+      if (wave >= 0 && wave < 1) {
+        const wide = shockReach(world) * 2 * (0.3 + 0.7 * Math.sqrt(wave))
+        ring.add(player.pos.x, player.pos.y, player.radius, 0, wide, wide, 1, { veil: [1, 0.93, 0.45, 1 - wave], hollow: [1] })
+      }
       if (mate?.phase === 'danca') {
         const t = (world.tick - mate.since) / STEPS_PER_SECOND
         const x = (mate.body.pos.x + player.pos.x) / 2

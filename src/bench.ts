@@ -1,4 +1,4 @@
-import { GOTA } from './content/maps/gota'
+import { MAPS } from './content/maps'
 import { SPECIES } from './content/species'
 import { BALANCE } from './content/balance'
 import { FixedClock } from './core/clock'
@@ -17,7 +17,8 @@ import type { GameRenderer } from './render/scene'
 import { h } from './ui/dom'
 import { TEXT } from './ui/strings'
 
-const LEVEL = 3
+/** O pior caso de cada ambiente: gente do tamanho da tela em volta da fartura. */
+const [MAP, LEVEL] = new URLSearchParams(globalThis.location?.search).get('mapa') === 'poca' ? ([MAPS.poca, 8] as const) : ([MAPS.gota, 3] as const)
 
 /** Completa a cena até o limite do jogo, com tudo dentro da tela: o pior caso possível. */
 function crowd(world: World) {
@@ -28,7 +29,8 @@ function crowd(world: World) {
   })
   while (world.npcs.length < BALANCE.maxCreatures) {
     const n = world.npcs.length
-    const species = n <= 1 ? 'bocarra' : n % 10 === 0 ? 'espeto' : n % 10 === 5 ? 'mordisco' : n % 2 ? 'pingo' : 'virgula'
+    const { giant, rivals, prey } = MAP
+    const species = n <= 1 ? giant : n % 5 === 0 ? rivals[(n / 5) % rivals.length]! : prey[n % prey.length]!
     const radius = Math.max(0.35, SPECIES[species].role === 'rival' ? world.player.radius : SPECIES[species].radius[0])
     world.npcs.push(makeNpc(world, species, near(), radius))
   }
@@ -52,9 +54,9 @@ const BUILD = (['mandibula', 'cilios', 'nadadeira', 'placa', 'espinho'] as const
 
 /** Cena de medição, aberta com ?cena=fartura. */
 export function runBench(root: HTMLElement, renderer: GameRenderer, start: Quality) {
-  const block = GOTA.abundances[0]!
+  const block = MAP.abundances[0]!
   const spot = { x: block.at.x - block.radius * 1.6, y: block.at.y }
-  const world = createWorld(GOTA, { ...newPlayer(), level: LEVEL, items: BUILD.items, body: BUILD.body }, 1)
+  const world = createWorld(MAP, { ...newPlayer(), level: LEVEL, items: BUILD.items, body: BUILD.body }, 1)
   world.spawning = false
   world.protectedUntil = Number.MAX_SAFE_INTEGER
   world.player.pos = { ...spot }

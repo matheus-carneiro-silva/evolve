@@ -39,6 +39,7 @@ function respawn(world: World, events: GameEvent[]) {
   player.alive = true
   player.hp = world.stats.life
   player.poison = null
+  player.stunUntil = 0
   player.pos = { ...nest.at }
   player.prev = { ...nest.at }
   player.angle = player.prevAngle = 0
@@ -48,14 +49,15 @@ function respawn(world: World, events: GameEvent[]) {
 }
 
 function repelHunters(world: World) {
+  const push = BALANCE.nestPush * world.map.scale
   for (const c of world.npcs) {
     if (SPECIES[c.species].diet !== 'carne') continue
     for (const nest of world.map.nests) {
       const d = dist(c.pos, nest.at)
       if (d > nest.radius + c.radius * 1.2) continue
       const a = d > 0.01 ? Math.atan2(c.pos.y - nest.at.y, c.pos.x - nest.at.x) : 0
-      c.pos.x += Math.cos(a) * BALANCE.nestPush * DT
-      c.pos.y += Math.sin(a) * BALANCE.nestPush * DT
+      c.pos.x += Math.cos(a) * push * DT
+      c.pos.y += Math.sin(a) * push * DT
     }
   }
 }

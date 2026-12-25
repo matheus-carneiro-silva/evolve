@@ -13,7 +13,7 @@ export function createWater(caustics: boolean): Mesh<PlaneGeometry, ShaderMateri
       void main() { vPos = position.xy; gl_Position = vec4(position.xy, 1.0, 1.0); }`,
     fragmentShader: /* glsl */ `
       varying vec2 vPos;
-      uniform vec2 uView; uniform float uTime, uSway, uSee; uniform vec3 uEye, uDeep, uShallow;
+      uniform vec2 uView; uniform float uTime, uSway, uSee, uSun; uniform vec3 uEye, uDeep, uShallow;
       void main() {
         vec2 offset = vPos * uView * 0.5;
         float sun = smoothstep(-1.1, 1.3, vPos.y * 0.7 - vPos.x * 0.55);
@@ -24,7 +24,7 @@ export function createWater(caustics: boolean): Mesh<PlaneGeometry, ShaderMateri
           q += 0.55 * vec2(sin(q.y * 1.7 + t * 1.3), cos(q.x * 1.5 - t));
           q += 0.35 * vec2(cos(q.y * 2.9 - t * 1.1), sin(q.x * 3.1 + t * 1.6));
           float band = 1.0 - abs(sin(q.x * 1.25 + q.y * 0.8));
-          col += vec3(0.24, 0.4, 0.31) * pow(band, 5.0) * (0.12 + 0.42 * sun);
+          col += vec3(0.24, 0.4, 0.31) * pow(band, 5.0) * (0.12 + 0.42 * sun) * uSun;
         #endif
         float far = smoothstep(uSee * 0.7, uSee * 1.35, length(offset));
         gl_FragColor = vec4(mix(col, uDeep, far * 0.7), 1.0);

@@ -69,6 +69,7 @@ export function deriveStats({ body, items, tree }: Build): Stats {
   let venom = rules.has('toxinas')
   const spikes: Sector[] = []
   const guards: Sector[] = []
+  let [reveals, points] = [false, false]
   for (const p of body.parts) {
     const def = PARTS[p.part]
     const bonus = bonusesOf(p, items)
@@ -81,13 +82,18 @@ export function deriveStats({ body, items, tree }: Build): Stats {
         part: p.part,
         seconds: def.power.seconds * p.scale * more('duracaoJato'),
         recharge: def.power.recharge * more('recargaJato') * (rules.has('frenetico') ? 0.5 : 1),
+        force: p.scale * more('dano'),
+        reach: p.scale * more('alcance'),
       }
+    reveals ||= def.reveals === true
+    points ||= def.points === true
     if (def.lure) lure = Math.max(lure, def.lure * p.scale * more('alcance'))
     if (bonus.rules.includes('venenoso')) venom = true
     if (def.guard) {
       const strength = p.scale * more('defesa') * (rules.has('casca-viva') ? 2 : 1)
       if (p.at.on === 'back') guards.push({ angle: 0, half: Math.PI, value: (def.guard.back ?? 0) * strength })
-      else for (const angle of sides(p, p.at.angle)) guards.push({ angle, half: def.guard.half, value: def.guard.block * strength })
+      // O que cobre o corpo todo não dobra por ter par.
+      else for (const angle of def.guard.half >= Math.PI ? [p.at.angle] : sides(p, p.at.angle)) guards.push({ angle, half: def.guard.half, value: def.guard.block * strength })
     }
     if (p.at.on !== 'edge') continue
     if (def.spike) for (const angle of sides(p, p.at.angle)) spikes.push({ angle, half: def.spike.half, value: def.spike.damage * p.scale * more('dano') })
@@ -118,11 +124,13 @@ export function deriveStats({ body, items, tree }: Build): Stats {
     guards,
     venom,
     lure,
+    reveals,
+    points,
   }
 }
 
 const SPECIES_STATS = Object.fromEntries(
-  Object.values(SPECIES).map((s) => [s.id, deriveStats({ body: s.body, items: [], tree: [] })]),
+  Object.values(SPECIES).map((s) => [s.id, { ...deriveStats({ body: s.body, items: [], tree: [] }), venom: s.venom === true }]),
 ) as Record<SpeciesId, Stats>
 
 export const statsOf = (world: World, c: Creature): Stats =>

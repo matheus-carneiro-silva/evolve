@@ -13,14 +13,14 @@ test('levar dano baixa a vida na tela; vencer o Bolhão sobe ao nível 6 e fica 
   })
   await expect(page.getByText('Nível 5 (máx.)')).toBeVisible()
   await expect(life).toHaveAttribute('aria-valuenow', /^4\d$/)
-  await expect(page.locator('.guide')).toBeVisible()
+  await expect(page.getByLabel('Direção do chefe')).toBeVisible()
   await page.evaluate(() => {
     const { boss } = window.__evolve.world()
     boss!.body.hp = 0
     boss!.body.alive = false
   })
   await expect(page.getByText('Nível 6')).toBeVisible()
-  await expect(page.locator('.guide')).toBeHidden()
+  await expect(page.getByLabel('Direção do chefe')).toBeHidden()
   await page.getByRole('button', { name: 'Pausar' }).click()
   await page.getByRole('button', { name: 'Salvar e sair' }).click()
   await page.getByRole('button', { name: /^Continuar.*Nível 6/ }).click()

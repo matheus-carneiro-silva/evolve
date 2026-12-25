@@ -9,7 +9,8 @@ import { makeCreature } from './world'
 const seconds = (n: number) => Math.round(n * STEPS_PER_SECOND)
 
 /** Dá para chamar um par agora? */
-export const canCall = (world: World) => world.player.alive && !world.mate && world.tick >= world.mateReadyAt
+export const canCall = (world: World) =>
+  world.player.alive && !world.mate && (!world.boss || world.boss.phase === 'dorme') && world.tick >= world.mateReadyAt
 
 /** O caminho em linha reta passa longe do obstáculo? */
 function clears(from: Vec2, to: Vec2, { at, radius }: Circle, margin: number) {

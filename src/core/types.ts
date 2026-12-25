@@ -4,9 +4,11 @@ export type Vec2 = { x: number; y: number }
 export type Id = number
 
 export type PartId = 'filtro' | 'mandibula' | 'tromba' | 'olho' | 'cauda' | 'nadadeira' | 'jato' | 'espinho' | 'placa' | 'cilios'
+  | 'caudadupla' | 'olhocomposto' | 'antena' | 'veneno' | 'choque' | 'ferrao' | 'casca'
 export type SpeciesId = 'pingo' | 'virgula' | 'bocarra' | 'espeto' | 'mordisco' | 'bolhao'
-export type BossId = 'bolhao'
-export type MapId = 'gota'
+  | 'girino' | 'bolota' | 'fiapo' | 'ferroz' | 'cascudo' | 'lodeiro' | 'papatudo' | 'sugador'
+export type BossId = 'bolhao' | 'sugador'
+export type MapId = 'gota' | 'poca'
 export type NestId = string
 
 export interface PlacedPart {
@@ -70,6 +72,9 @@ export type RuleId =
   | 'casca-viva'
   | 'fotossintese'
   | 'frenetico'
+  | 'mira'
+  | 'grudento'
+  | 'dreno'
 
 /** O que uma célula tem de corpo, movimento e controle. Vem só da árvore. */
 export type Trait = 'membrana' | 'motilidade' | 'nucleo'
@@ -121,7 +126,13 @@ export interface PartDef {
   /** Rende inteira só no terço de trás. */
   bestBehind?: boolean
   /** O que a peça achada pede: a característica principal e a que a aberrante pede a mais. */
-  needs?: { main: [Trait, number]; wild: [Trait, number] }
+  needs?: { main: [Trait, number]; also?: [Trait, number]; wild: [Trait, number] }
+  /** Só entra no contorno até este ângulo do nariz. */
+  front?: number
+  /** Mostra quem se esconde na lama. */
+  reveals?: true
+  /** Aponta para a comida e o ninho mais próximos. */
+  points?: true
 }
 
 export interface Mouth {
@@ -153,7 +164,8 @@ export interface Stats {
   engulf: number
   mouths: Mouth[]
   rules: ReadonlySet<RuleId>
-  ability: { part: PartId; seconds: number; recharge: number } | null
+  /** `force` e `reach` multiplicam o dano e o alcance; sem eles, 1. */
+  ability: { part: PartId; seconds: number; recharge: number; force?: number; reach?: number } | null
   life: number
   spikes: Sector[]
   guards: Sector[]
@@ -161,6 +173,8 @@ export interface Stats {
   venom: boolean
   /** De quantos raios a comida vem. */
   lure: number
+  reveals: boolean
+  points: boolean
 }
 
 export interface Circle {
@@ -207,6 +221,21 @@ export interface AbundanceDef {
 export interface MapDef {
   id: MapId
   radius: number
+  /** Quanto as medidas fixas crescem em relação à Gota. */
+  scale: number
+  /** Maior nível a que se chega comendo aqui. */
+  top: number
+  winDna: number
+  prey: SpeciesId[]
+  rivals: SpeciesId[]
+  giant: SpeciesId
+  /** Onde se chega vindo de outro ambiente. */
+  arrival: NestId
+  look: { deep: string; shallow: string; shapes: [string, string]; rock: [string, string]; sun: number }
+  /** Lama: nada-se devagar, e quem está nela se esconde. */
+  mud: Circle[]
+  /** Pedras que se empurram. */
+  loose: Circle[]
   nests: NestDef[]
   /** Pedras sólidas. */
   rocks: Circle[]
@@ -252,6 +281,8 @@ export interface Creature {
   /** Passo do último dano sofrido. */
   hurtAt: number
   poison: { until: number; by: Id } | null
+  /** Passo até o qual fica paralisado. */
+  stunUntil: number
 }
 
 export type AiState = 'passear' | 'comer' | 'fartura' | 'cacar' | 'lutar' | 'fugir'
@@ -278,7 +309,8 @@ export interface Mind {
 export interface Boss {
   id: BossId
   body: Npc
-  phase: 'dorme' | 'mirar' | 'inflar' | 'investir' | 'cansado'
+  /** Bolhão: mirar, inflar, investir, cansado. Sugador: sugar, cuspir, reposicionar, engasgado. */
+  phase: 'dorme' | 'mirar' | 'inflar' | 'investir' | 'cansado' | 'sugar' | 'cuspir' | 'reposicionar' | 'engasgado'
   since: number
   /** Direção da investida. */
   aim: number
@@ -322,6 +354,10 @@ export interface SpeciesDef {
   turnFactor?: number
   diet: 'algas' | 'carne'
   sight: number
+  /** Seus golpes envenenam. */
+  venom?: true
+  /** Espera na lama. */
+  lurks?: true
 }
 
 export type FoodKind = 'alga' | 'carne'
@@ -357,6 +393,10 @@ export interface World {
   boss: Boss | null
   /** Chefes já vencidos. */
   bosses: BossId[]
+  /** Pedras soltas do mapa, onde estão agora. */
+  rubble: (Circle & { vel: Vec2 })[]
+  /** Nuvens de veneno deixadas pelo jogador. */
+  clouds: { pos: Vec2; radius: number; until: number }[]
   /** Passo do último golpe de cada atacante em cada alvo. */
   strikes: Map<string, number>
   /** Passo a partir do qual avisa de novo que a bolsa está cheia. */

@@ -3,10 +3,12 @@ import { PARTS } from '../content/parts'
 import { SPECIES } from '../content/species'
 import { bodyCircles } from './abundance'
 import { DT, STEPS_PER_SECOND } from './clock'
+import { grown } from './growth'
 import { rollItem, STARTERS } from './items'
 import { isProtected, killPlayer } from './nest'
 import { between, nextFloat } from './rng'
 import { outOfRocks } from './rocks'
+import { inMud } from './senses'
 import { bodyOf, mouthPoint, statsOf } from './stats'
 import type { Creature, GameEvent, Id, Npc, Sector, Vec2, World } from './types'
 import { angleDelta, clamp, dist } from './vec'
@@ -26,12 +28,20 @@ function edgeAngle(world: World, c: Creature, p: Vec2): number {
 const covering = (sectors: readonly Sector[], angle: number) =>
   sectors.filter((s) => Math.abs(angleDelta(s.angle, angle)) <= s.half)
 
+/** Parte do que segura um chefe quando não está no momento fraco dele. */
+export function bossHold({ boss }: World, target: Creature): number {
+  if (boss?.body !== target) return 0
+  return boss.id === 'bolhao' ? (boss.phase === 'cansado' ? 0 : BALANCE.boss.block) : boss.phase === 'engasgado' ? 0 : BALANCE.sucker.block
+}
+
 /** Parte do golpe que o alvo segura naquele ponto. */
 function blocked(world: World, target: Creature, from: Vec2): number {
   const angle = edgeAngle(world, target, from)
   const { boss } = world
-  // O chefe só é mole por trás, e só quando está cansado.
-  if (boss?.body === target && !(boss.phase === 'cansado' && Math.cos(angle) < -0.2)) return BALANCE.boss.block
+  const hold = bossHold(world, target)
+  if (hold) return hold
+  // Cansado, o Bolhão só é mole por trás.
+  if (boss?.id === 'bolhao' && boss.body === target && Math.cos(angle) >= -0.2) return BALANCE.boss.block
   return Math.min(BALANCE.maxBlock, covering(statsOf(world, target).guards, angle).reduce((sum, s) => sum + s.value, 0))
 }
 
@@ -54,12 +64,13 @@ export function wound(world: World, target: Creature, amount: number, by: Id, ev
 
 /** Um golpe: tamanho, defesa, veneno e intervalo entre golpes do mesmo par. */
 export function strike(world: World, attacker: Creature, target: Creature, base: number, from: Vec2, events: GameEvent[]) {
-  if (!attacker.alive || !target.alive || (target === world.player && isProtected(world))) return
+  if (!attacker.alive || !target.alive || world.tick < attacker.stunUntil || (target === world.player && isProtected(world))) return
   const pair = `${attacker.id}>${target.id}`
   const last = world.strikes.get(pair)
   if (last !== undefined && world.tick - last < seconds(BALANCE.strikeSeconds)) return
   world.strikes.set(pair, world.tick)
-  const full = base * clamp(attacker.radius / target.radius, ...BALANCE.sizeDamage)
+  const sly = attacker === world.player && world.stats.rules.has('mira') && Math.cos(edgeAngle(world, target, from)) < -0.5
+  const full = base * clamp(attacker.radius / target.radius, ...BALANCE.sizeDamage) * (sly ? BALANCE.aimBonus : 1)
   const held = blocked(world, target, from)
   wound(world, target, full * (1 - held), attacker.id, events)
   if (attacker !== world.player && attacker !== world.boss?.body)
@@ -96,8 +107,8 @@ function die(world: World, c: Creature, by: Id, events: GameEvent[]) {
   const def = SPECIES[(c as Npc).species]
   if (by !== world.player.id || def.role === 'presa') return
   const { state } = world
-  state.dnaEarned += BALANCE.winDna
-  events.push({ type: 'won', dna: BALANCE.winDna })
+  state.dnaEarned += world.map.winDna
+  events.push({ type: 'won', dna: world.map.winDna })
   if (nextFloat(world.rng) >= BALANCE.dropChance + BALANCE.dropStreak * state.dryStreak) {
     state.dryStreak++
     return
@@ -106,7 +117,7 @@ function die(world: World, c: Creature, by: Id, events: GameEvent[]) {
   const part = worn[Math.floor(nextFloat(world.rng) * worn.length)]
   if (!part) return
   state.dryStreak = 0
-  world.pickups.push({ item: rollItem(world.rng, part, BALANCE.dropOdds, 0), pos: outOfRocks(world, c.pos, Math.max(BALANCE.pickupRadius, world.player.radius * 0.7)), cyst: null })
+  world.pickups.push({ item: rollItem(world.rng, part, BALANCE.dropOdds, 0), pos: outOfRocks(world, c.pos, Math.max(BALANCE.pickupRadius * grown(world.player.radius), world.player.radius * 0.7)), cyst: null })
 }
 
 function leaveMeat(world: World, c: Creature) {
@@ -134,7 +145,7 @@ export function tendWounds(world: World, events: GameEvent[]) {
     const top = lifeOf(world, c)
     let heal = tick - c.hurtAt > seconds(BALANCE.healDelay) ? top * BALANCE.healShare : 0
     if (c === player && world.inNest) heal += top * BALANCE.nestHealShare
-    if (c === player && stats.rules.has('fotossintese')) heal += BALANCE.photosynthesis
+    if (c === player && stats.rules.has('fotossintese') && !inMud(world, player.pos)) heal += BALANCE.photosynthesis
     c.hp = Math.min(top, c.hp + heal * DT)
   }
   world.npcs = world.npcs.filter((c) => c.alive)

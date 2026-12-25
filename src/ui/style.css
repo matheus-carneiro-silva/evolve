@@ -117,8 +117,35 @@ button.quiet {
   text-shadow: 0 0 6px #04343a;
   transform: rotate(var(--turn)) translateX(36vmin);
 }
+.guide.food,
+.guide.nest {
+  font-size: 22px;
+  color: #a5e65c;
+  transform: rotate(var(--turn)) translateX(29vmin);
+}
+.guide.nest {
+  color: #ffb3c4;
+}
 .guide[hidden] {
   display: none;
+}
+.hud > .travel {
+  position: absolute;
+  top: calc(76px + env(safe-area-inset-top));
+  right: calc(16px + env(safe-area-inset-right));
+}
+.finale {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 18px;
+}
+.finale .now {
+  width: min(56vmin, 260px);
+}
+.finale .then {
+  /* Na mesma escala da outra. */
+  width: calc(min(56vmin, 260px) * var(--then));
 }
 .fps {
   font-variant-numeric: tabular-nums;
@@ -144,6 +171,17 @@ button.quiet {
     radial-gradient(circle at 70% 58%, var(--ink) 4px, #0000 5px),
     radial-gradient(circle, var(--foam) 27px, #0000 28px),
     conic-gradient(var(--sun) var(--ready, 100%), #04343a88 0);
+}
+.ability[data-part='veneno'],
+.ability[data-part='choque'] {
+  background: radial-gradient(circle, var(--mark) 11px, #0000 12px), radial-gradient(circle, var(--ink) 14px, #0000 15px),
+    radial-gradient(circle, var(--foam) 27px, #0000 28px), conic-gradient(var(--sun) var(--ready, 100%), #04343a88 0);
+}
+.ability[data-part='veneno'] {
+  --mark: #b06be0;
+}
+.ability[data-part='choque'] {
+  --mark: #ffe45e;
 }
 .ability.waiting {
   opacity: 0.7;
@@ -723,6 +761,10 @@ button.quiet {
 .panel button {
   text-shadow: none;
 }
+.panel button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
 .panel h1 {
   margin: 0;
   font-size: clamp(56px, 18vmin, 92px);
@@ -773,7 +815,15 @@ input.code {
   min-height: 48px;
   font-weight: 700;
 }
-.option input {
+.option.volume label {
+  justify-content: space-between;
+}
+.option.volume input {
+  accent-color: var(--sun);
+  width: 60%;
+  height: 44px;
+}
+.option input[type='checkbox'] {
   width: 28px;
   height: 28px;
   margin: 0;

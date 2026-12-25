@@ -1,26 +1,31 @@
 import { PerspectiveCamera, Scene, WebGLRenderTarget } from 'three'
-import type { WebGLRenderer } from 'three'
-import type { PartId, Tier } from '../core/types'
+import type { BufferGeometry, WebGLRenderer } from 'three'
+import type { BodyPlan, Item, PartId, Tier } from '../core/types'
 import { Batch } from './batch'
-import { buildPartGeometry } from './creature-mesh'
+import { buildCreatureGeometry, buildPartGeometry } from './creature-mesh'
 import { creatureMaterial, shared } from './materials'
-
-const SIZE = 112
 
 /** Fotografa cada peça uma vez, com a mesma luz do jogo. */
 export function createPictures(gl: WebGLRenderer) {
   const taken = new Map<string, string>()
 
-  return (part: PartId, tier: Tier): string => {
-    const key = `${part} ${tier}`
-    const old = taken.get(key)
-    if (old) return old
-    const geometry = buildPartGeometry(part, tier, 1)
+  const once = (key: string, take: () => string) => {
+    if (!taken.has(key)) taken.set(key, take())
+    return taken.get(key)!
+  }
+
+  return {
+    part: (part: PartId, tier: Tier) => once(`${part} ${tier}`, () => shoot(buildPartGeometry(part, tier, 1), 112, Math.PI / 3)),
+    /** A criatura inteira, sempre com a mesma margem em volta. */
+    body: (body: BodyPlan, items: readonly Item[]) => shoot(buildCreatureGeometry(body, 1, items), 420, Math.PI / 2),
+  }
+
+  function shoot(geometry: BufferGeometry, size: number, angle: number): string {
     geometry.computeBoundingSphere()
     const reach = geometry.boundingSphere!.radius
     const batch = new Batch(geometry, creatureMaterial(), 1, { mood: 4, look: 2 })
     batch.begin()
-    batch.add(0, 0, 0, Math.PI / 3, 1, 1, 1, { mood: [0, 0, 0, 0], look: [1, 0] })
+    batch.add(0, 0, 0, angle, 1, 1, 1, { mood: [0, 0, 0, 0], look: [1, 0] })
     batch.end()
     const scene = new Scene()
     scene.add(batch.mesh)
@@ -29,26 +34,24 @@ export function createPictures(gl: WebGLRenderer) {
     shared.uEye.value.set(0, 0, 0)
     shared.uSee.value = 50
 
-    const target = new WebGLRenderTarget(SIZE, SIZE, { samples: 4 })
+    const target = new WebGLRenderTarget(size, size, { samples: 4 })
     gl.setRenderTarget(target)
     gl.setClearColor(0, 0)
     gl.clear()
     gl.render(scene, camera)
-    const pixels = new Uint8Array(SIZE * SIZE * 4)
-    gl.readRenderTargetPixels(target, 0, 0, SIZE, SIZE, pixels)
+    const pixels = new Uint8Array(size * size * 4)
+    gl.readRenderTargetPixels(target, 0, 0, size, size, pixels)
     gl.setRenderTarget(null)
     target.dispose()
     batch.dispose()
 
     const canvas = document.createElement('canvas')
-    canvas.width = canvas.height = SIZE
+    canvas.width = canvas.height = size
     const paper = canvas.getContext('2d')!
-    const image = paper.createImageData(SIZE, SIZE)
+    const image = paper.createImageData(size, size)
     // A placa de vídeo entrega as linhas de baixo para cima.
-    for (let y = 0; y < SIZE; y++) image.data.set(pixels.subarray(y * SIZE * 4, (y + 1) * SIZE * 4), (SIZE - 1 - y) * SIZE * 4)
+    for (let y = 0; y < size; y++) image.data.set(pixels.subarray(y * size * 4, (y + 1) * size * 4), (size - 1 - y) * size * 4)
     paper.putImageData(image, 0, 0)
-    const url = canvas.toDataURL()
-    taken.set(key, url)
-    return url
+    return canvas.toDataURL()
   }
 }

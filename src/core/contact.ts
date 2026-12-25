@@ -6,6 +6,7 @@ import { canEngulf } from './growth'
 import { isProtected, killPlayer } from './nest'
 import { statsOf } from './stats'
 import type { Creature, GameEvent, Vec2, World } from './types'
+import { dist } from './vec'
 
 /** Quem tem boca e tamanho para isso engole; os demais se empurram. */
 export function resolveContacts(world: World, events: GameEvent[]) {
@@ -16,6 +17,8 @@ export function resolveContacts(world: World, events: GameEvent[]) {
     const reach = (a.radius + world.creatureGrid.maxRadius) * BALANCE.bodySpan
     for (const b of world.creatureGrid.near(a.pos, reach)) {
       if (b.id <= a.id || !a.alive || !b.alive) continue
+      // O gigante alarga a busca de todos: aqui saem os pares longe demais para qualquer contato.
+      if (dist(a.pos, b.pos) > (a.radius + b.radius) * BALANCE.bodySpan * 1.25) continue
       if (tryEngulf(world, a, b, events) || tryEngulf(world, b, a, events)) continue
       const touch = overlap(a, b)
       const reach = BALANCE.spikeReach * Math.min(a.radius, b.radius)
@@ -31,6 +34,8 @@ export function resolveContacts(world: World, events: GameEvent[]) {
 }
 
 function tryEngulf(world: World, eater: Creature, target: Creature, events: GameEvent[]): boolean {
+  // Chefe tem o seu próprio jeito de ferir.
+  if (eater === world.boss?.body) return false
   const stats = statsOf(world, eater)
   if (!canEngulf(eater.radius, target.radius, stats.engulf)) return false
   if (target === world.player && isProtected(world)) return false

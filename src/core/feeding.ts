@@ -1,7 +1,7 @@
 import { BALANCE } from '../content/balance'
 import { SPECIES } from '../content/species'
 import { DT, STEPS_PER_SECOND } from './clock'
-import { foodYield, levelForGrowth, radiusForLevel } from './growth'
+import { foodYield, levelCap, levelForGrowth, radiusForLevel } from './growth'
 import { clearOfRocks } from './rocks'
 import { mouthPoint, statsOf } from './stats'
 import type { Creature, Food, FoodKind, GameEvent, Mouth, Stats, Vec2, World } from './types'
@@ -23,13 +23,16 @@ export function gain(world: World, kind: FoodKind, foodRadius: number, mouth: Mo
   const { state, player } = world
   const amount = BALANCE.foodValue[kind] * mouth.eats[kind] * foodYield(foodRadius, player.radius)
   const dna = amount * BALANCE.dnaShare
-  state.growth += amount
+  // No teto, o que sobra não fica guardado para virar um salto de níveis em outro lugar.
+  const top = levelCap(world)
+  const [floor, next] = [BALANCE.levelThresholds[top - 2] ?? 0, BALANCE.levelThresholds[top - 1] ?? Infinity]
+  state.growth = Math.min(state.growth + amount, Math.max(floor, next - 1e-6))
   state.dnaEarned += dna
   const { ability, tick } = world
   if (world.stats.rules.has('jato-faminto'))
     ability.readyAt = Math.max(Math.min(tick, ability.readyAt), ability.readyAt - BALANCE.hungryJetSeconds * STEPS_PER_SECOND)
   events.push({ type: 'ate', food: kind, dna, growth: amount })
-  const reached = levelForGrowth(state.growth)
+  const reached = levelForGrowth(state.growth, top)
   while (state.level < reached) events.push({ type: 'levelUp', level: ++state.level })
 }
 

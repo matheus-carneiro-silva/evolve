@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { beforeEach, describe, expect, test } from 'vitest'
+import { BALANCE } from '../../src/content/balance'
 import { GOTA } from '../../src/content/maps/gota'
 import { STARTER_BODY } from '../../src/core/body'
 import { newPlayer } from '../../src/core/items'
@@ -218,4 +219,12 @@ test('jogo da etapa 3 abre com tudo, e as bolhas e o chefe novos esperam por ele
   expect(w.boss?.id).toBe('bolhao')
   expect(w.cysts.filter((c) => c.open).map((c) => c.id)).toEqual(['estreito', 'fartura-1'])
   expect(createWorld(GOTA, now.player, 1, 'n1', [], ['bolhao']).boss).toBeNull()
+})
+
+test('quem venceu o Bolhão antes de a Poça existir recebe os níveis do que já comeu depois dele', () => {
+  const veteran = (growth: number) => migrate({ ...sample(growth, 6), bosses: ['bolhao'] }).player.level
+  expect(veteran(540)).toBe(6)
+  expect(veteran(BALANCE.levelThresholds[5]!)).toBe(7)
+  // Sem o Bolhão, o que passou do limite da Gota não vira salto.
+  expect(migrate(sample(800, 5)).player.level).toBe(5)
 })
