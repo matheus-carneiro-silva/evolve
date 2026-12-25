@@ -58,6 +58,18 @@ Cada ambiente tem criaturas, um perigo, peças e um chefe próprios. Ao vencer o
 
 **Dá para voltar:** em qualquer ninho você escolhe um ambiente já visitado, para buscar peças perdidas ou nadar como gigante onde antes era presa. O tamanho não muda na viagem, e comida pequena demais quase não rende. Chefes vencidos não reaparecem **(P)**.
 
+### Pontos de fartura
+
+Cada ambiente tem **poucos pontos com recursos abundantes**, e em contrapartida **uma densidade maior de outros indivíduos** em volta deles. Fora dali, a comida é espalhada e a água é mais vazia. O jogador escolhe entre comer devagar em paz ou crescer rápido disputando espaço.
+
+Como isso funciona **(P)**:
+- **Quantidade:** 2 na Gota e 3 na Poça, longe dos ninhos.
+- **Tipos:** bancos de algas, que atraem herbívoros e quem os caça; e carcaças, que atraem carnívoros. Assim toda dieta tem motivo para ir e perigo para enfrentar.
+- **Quem está lá age por conta própria:** as criaturas comem, disputam e caçam umas às outras, não só o jogador. Dá para se aproveitar da confusão.
+- **Esgota e volta:** o ponto acaba conforme é comido, por você ou pelos outros, e se refaz depois de um tempo. Isso evita ficar parado num lugar só.
+- **Percebe-se de longe:** migalhas na água e criaturas indo na mesma direção indicam o caminho, sem marcador no mapa.
+- **Na Gota, o primeiro ponto é brando**, para ensinar a ideia.
+
 ### Conteúdo da primeira versão (P)
 
 | | Gota | Poça |
@@ -68,6 +80,7 @@ Cada ambiente tem criaturas, um perigo, peças e um chefe próprios. Ao vencer o
 | Criaturas | 5: duas presas, duas do seu porte, um gigante | 7: três presas, três rivais, um gigante |
 | Perigo | Correntes que empurram | Zonas de lama que escondem caçadores e te deixam lento |
 | Chefe | **Bolhão:** infla e avança; vulnerável por trás depois da investida | **Sugador:** puxa a água; vulnerável quando engasga com pedras soltas |
+| Pontos de fartura | 2 | 3 |
 | Peças novas | 7 | 7 |
 
 **Fim da primeira versão:** ao vencer o Sugador, aparece uma cena curta com a sua criatura vista ao lado do tamanho que tinha no início. Depois dá para continuar nadando livre pelos dois ambientes.
@@ -140,7 +153,7 @@ As peças são achadas em **cápsulas** pelo mapa e, uma vez achadas, ficam libe
 
 ## 7. Dificuldade e morte
 
-**Tranquilo com picos:** explorar e montar é relaxado; gigantes, zonas de perigo e chefes dão a tensão. Há uma dificuldade só.
+**Tranquilo com picos:** explorar e montar é relaxado; gigantes, pontos de fartura, zonas de perigo e chefes dão a tensão. Há uma dificuldade só.
 
 Você volta ao último ninho visitado, com peças, DNA e tamanho intactos. A perda é só o caminho percorrido, e a luta de chefe recomeça. Voltar leva menos de 3 segundos.
 
@@ -180,6 +193,7 @@ Comer e morder são automáticos ao encostar a boca. No celular, funciona em pé
 
 - Meta: 60 quadros por segundo em celular Android intermediário; mínimo de 30 no modo leve em aparelho antigo.
 - O teste visual rodou a **120** no aparelho do dono do projeto. Aparelhos dos amigos ainda não foram medidos.
+- As medições são feitas num ponto de fartura cheio, que é o momento mais pesado do jogo.
 - O jogo sugere o modo leve se ficar abaixo de 40 por alguns segundos.
 - Primeira abertura no navegador em até 5 segundos no 4G.
 
@@ -197,7 +211,7 @@ Comer e morder são automáticos ao encostar a boca. No celular, funciona em pé
 
 ## 13. Etapas da primeira versão
 
-1. **Nadar, comer e crescer** numa Gota sem chefe, já no link e no APK.
+1. **Nadar, comer e crescer** numa Gota sem chefe, já com um ponto de fartura, já no link e no APK.
 2. **Editor** com as peças da Gota.
 3. **Luta, perigos e o Bolhão:** a Gota completa, com dicas e modo leve, para os amigos testarem e medirem o desempenho nos celulares deles.
 4. **Poça** completa, com o Sugador e a cena final.
