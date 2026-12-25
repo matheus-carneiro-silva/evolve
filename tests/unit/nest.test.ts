@@ -10,7 +10,7 @@ test('renasce no ninho em 1,2 s sem perder nada', () => {
   w.spawning = false
   w.player.pos = { x: 0, y: 0 }
   put(w, 'bocarra', { x: -4.7, y: 0 }, 3.6, 0)
-  expect(run(w, 1 / 60)).toContainEqual({ type: 'playerDied' })
+  expect(run(w, 1 / 60)).toContainEqual({ type: 'playerDied', eaten: true })
   const events = run(w, 72 / 60, EAST)
   expect(events).toContainEqual({ type: 'respawned' })
   expect(w.player.alive).toBe(true)

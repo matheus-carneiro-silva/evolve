@@ -3,7 +3,7 @@ import { PARTS } from '../content/parts'
 import { levelForGrowth } from '../core/growth'
 import { STARTERS } from '../core/items'
 import { cleanTree } from '../core/tree'
-import type { BodyPlan, Item, MapId, NestId, PartId, PlacedPart, PlayerState } from '../core/types'
+import type { BossId, BodyPlan, Item, MapId, NestId, PartId, PlacedPart, PlayerState } from '../core/types'
 
 export interface SaveV2 {
   version: 2
@@ -11,7 +11,7 @@ export interface SaveV2 {
   player: PlayerState
   /** Cistos cuja peça já foi pega. */
   cysts: string[]
-  bosses: string[]
+  bosses: BossId[]
   hints: string[]
   visited: MapId[]
   at: { map: MapId; nest: NestId }
@@ -115,7 +115,7 @@ export function migrate(raw: unknown): SaveV2 {
     // Se os limiares mudarem numa atualização, vale o que for melhor para quem joga.
     player: { body, items, tree: cleanTree(tree, dnaEarned), growth, level: Math.max(level, levelForGrowth(growth)), dnaEarned, dryStreak },
     cysts,
-    bosses,
+    bosses: bosses as BossId[],
     hints,
     visited: visited as MapId[],
     at: { map: at.map as MapId, nest: at.nest },

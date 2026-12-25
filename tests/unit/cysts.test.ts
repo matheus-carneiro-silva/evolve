@@ -103,13 +103,13 @@ test('só fica salvo quando a peça é pega; reaberto, vem vazio e deixa passar'
 test('na Gota, todos os cistos se alcançam depois do primeiro, e cada peça aparece duas vezes', () => {
   const home = GOTA.nests[0]!.at
   const others = GOTA.cysts.filter((c) => c.at.x !== -40)
-  expect(others).toHaveLength(7)
+  expect(others).toHaveLength(8)
   // O corpo chega até encostar: mede logo abaixo do cisto, não no meio dele.
   for (const c of others)
     expect(reachable(GOTA, home, { x: c.at.x, y: c.at.y - c.radius - 1.4 }, radiusForLevel(5) * BALANCE.bodyCircleRadius), c.id).toBe(true)
   const count: Record<string, number> = {}
   for (const c of GOTA.cysts) count[c.part] = (count[c.part] ?? 0) + 1
-  expect(count).toEqual({ nadadeira: 2, mandibula: 2, tromba: 2, jato: 2 })
+  expect(count).toEqual({ espinho: 1, nadadeira: 2, mandibula: 2, tromba: 2, jato: 2 })
   for (const c of GOTA.cysts) {
     for (const r of GOTA.rocks) if (c.at.x !== -40) expect(dist(c.at, r.at)).toBeGreaterThan(c.radius + r.radius)
     for (const n of GOTA.nests) expect(dist(c.at, n.at)).toBeGreaterThan(c.radius + n.radius)
@@ -119,6 +119,17 @@ test('na Gota, todos os cistos se alcançam depois do primeiro, e cada peça apa
 
 test('o cisto do estreito tapa mesmo a passagem', () => {
   const gate = GOTA.cysts.find((c) => c.at.x === -40)!
-  expect(gate.part).toBe('nadadeira')
+  expect(gate).toMatchObject({ part: 'espinho', fixed: true })
   expect(reachable(GOTA, GOTA.nests[0]!.at, GOTA.nests[1]!.at, 0.31, [gate])).toBe(false)
+})
+
+test('a peça do estreito é sempre comum e nunca vira DNA', () => {
+  const fixed: MapDef = { ...EMPTY, cysts: [{ ...CYST, part: 'espinho', fixed: true }] }
+  for (let seed = 1; seed < 12; seed++) {
+    const w = newWorld({}, fixed, seed)
+    w.spawning = false
+    w.player.pos = { x: -3, y: 0 }
+    run(w, 5, EAST)
+    expect(w.state.items[0]).toMatchObject({ part: 'espinho', tier: 'comum', bonuses: [], keep: true })
+  }
 })

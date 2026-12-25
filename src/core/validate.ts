@@ -1,6 +1,7 @@
 import { BALANCE } from '../content/balance'
 import { PARTS } from '../content/parts'
 import { STARTERS } from './items'
+import { deriveStats } from './stats'
 import { nearestTrait, traitsOf } from './tree'
 import type { BodyPlan, Item, Needs, PartId, PlacedPart, PlayerState, Trait } from './types'
 
@@ -59,12 +60,13 @@ export function lacking({ items, tree }: Pick<PlayerState, 'items' | 'tree'>, bo
 export function validateBuild(player: Pick<PlayerState, 'items' | 'level' | 'tree'>, body: BodyPlan, before?: Before): BuildError[] {
   const { items, level } = player
   const { parts } = body
+  const { eats } = deriveStats({ body, items, tree: player.tree })
   const used = parts.flatMap((p) => (p.item === null ? [] : [p.item]))
   const owned = parts.every((p) =>
     p.item === null ? STARTERS.includes(p.part) : items.some((i) => i.uid === p.item && i.part === p.part),
   )
   const problems: [BuildError, boolean][] = [
-    ['sem-boca', !parts.some((p) => PARTS[p.part].eats)],
+    ['sem-boca', eats.alga + eats.carne <= 0],
     ['duas-habilidades', parts.filter((p) => PARTS[p.part].group === 'habilidade').length > 1],
     ['pecas-demais', parts.length > partLimit(level)],
     ['item-invalido', !owned || new Set(used).size < used.length],

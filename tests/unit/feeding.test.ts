@@ -17,11 +17,11 @@ test('a boca come o que toca', () => {
   const w = withFood('alga', { x: 0.7, y: 0 })
   const events = run(w, 1 / 60)
   expect(events).toEqual([
-    { type: 'ate', food: 'alga', dna: expect.closeTo(0.7, 5), growth: expect.closeTo(0.7, 5) },
+    { type: 'ate', food: 'alga', dna: expect.closeTo(0.35, 5), growth: expect.closeTo(0.7, 5) },
   ])
   expect(w.foods).toEqual([])
   expect(w.state.growth).toBeCloseTo(0.7)
-  expect(w.state.dnaEarned).toBeCloseTo(0.7)
+  expect(w.state.dnaEarned).toBeCloseTo(0.35)
 })
 
 test('carne rende três vezes mais que alga', () => {
@@ -110,4 +110,17 @@ test('quimiotaxia traz a comida de até 3 raios, mas não através de pedra', ()
   expect(taxi(4)).toBe(2)
   const rock = { ...EMPTY, rocks: [{ at: { x: 1, y: 0 }, radius: 0.2 }] }
   expect(taxi(2.9, rock)).toBeGreaterThan(1.2)
+})
+
+test('comida debaixo do corpo desliza até a boca, mesmo encostado numa pedra', () => {
+  const w = withFood('alga', { x: -0.2, y: 0.25 })
+  w.map = { ...EMPTY, rocks: [{ at: { x: 1.45, y: 0 }, radius: 1 }] }
+  run(w, 0.8)
+  expect(w.foods).toEqual([])
+})
+
+test('comida ao lado do corpo não vem sozinha', () => {
+  const w = withFood('alga', { x: -0.2, y: 0.7 })
+  run(w, 0.8)
+  expect(w.foods).toHaveLength(1)
 })

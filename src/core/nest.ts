@@ -11,12 +11,12 @@ const nestAt = (world: World): NestDef | undefined =>
 export const isProtected = (world: World) =>
   !world.player.alive || nestAt(world) !== undefined || world.tick < world.protectedUntil
 
-export function killPlayer(world: World, events: GameEvent[]) {
+export function killPlayer(world: World, events: GameEvent[], eaten = true) {
   world.player.alive = false
   world.ability.until = 0
   world.player.vel = { x: 0, y: 0 }
   world.respawnAt = world.tick + Math.round(BALANCE.respawnSeconds * STEPS_PER_SECOND)
-  events.push({ type: 'playerDied' })
+  events.push({ type: 'playerDied', eaten })
 }
 
 export function updateNests(world: World, events: GameEvent[]) {
@@ -37,6 +37,8 @@ function respawn(world: World, events: GameEvent[]) {
   const nest = world.map.nests.find((n) => n.id === world.lastNest) ?? world.map.nests[0]!
   const { player } = world
   player.alive = true
+  player.hp = world.stats.life
+  player.poison = null
   player.pos = { ...nest.at }
   player.prev = { ...nest.at }
   player.angle = player.prevAngle = 0

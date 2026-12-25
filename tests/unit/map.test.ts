@@ -68,7 +68,7 @@ function near(rock = GOTA.rocks[0]!): World {
 test('ninguém atravessa pedra, nem com jato', () => {
   const rock = GOTA.rocks[4]!
   const w = near(rock)
-  w.stats = { ...w.stats, speed: 1.6, jet: { seconds: 0.6, recharge: 0.5 } }
+  w.stats = { ...w.stats, speed: 1.6, ability: { part: 'jato', seconds: 0.6, recharge: 0.5 } }
   run(w, 4, (s) => {
     const a = Math.atan2(rock.at.y - s.player.pos.y, rock.at.x - s.player.pos.x)
     expect(inRock(s.player.pos, 0)).toBeLessThan(0)

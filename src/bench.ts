@@ -27,8 +27,9 @@ function crowd(world: World) {
     y: world.player.pos.y + between(world.rng, -reach, reach),
   })
   while (world.npcs.length < BALANCE.maxCreatures) {
-    const species = world.npcs.length === 0 ? 'bocarra' : world.npcs.length % 2 ? 'pingo' : 'virgula'
-    const radius = Math.max(0.35, SPECIES[species].radius[0])
+    const n = world.npcs.length
+    const species = n <= 1 ? 'bocarra' : n % 10 === 0 ? 'espeto' : n % 10 === 5 ? 'mordisco' : n % 2 ? 'pingo' : 'virgula'
+    const radius = Math.max(0.35, SPECIES[species].role === 'rival' ? world.player.radius : SPECIES[species].radius[0])
     world.npcs.push(makeNpc(world, species, near(), radius))
   }
   while (world.foods.length < BALANCE.maxFoods)
@@ -41,7 +42,7 @@ function crowd(world: World) {
 }
 
 /** O corpo mais pesado que o nível 5 permite. */
-const BUILD = (['mandibula', 'tromba', 'nadadeira', 'nadadeira', 'jato'] as const).reduce(
+const BUILD = (['mandibula', 'cilios', 'nadadeira', 'placa', 'espinho'] as const).reduce(
   ({ items, body }, part, i) => ({
     items: [...items, { uid: i + 1, part, tier: 'aberrante' as const, bonuses: [], favorite: false, keep: false }],
     body: apply(body, { do: 'pôr', part, item: i + 1, at: bestSpot(body, part) }),

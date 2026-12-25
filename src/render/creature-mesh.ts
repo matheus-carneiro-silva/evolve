@@ -171,6 +171,7 @@ function sculpt(plan: BodyPlan, detail: number, tierOf: (p: PlacedPart) => Tier,
     if (p.at.on === 'back') {
       const [x, y] = [p.at.x, p.at.y * side]
       if (p.part === 'olho') addEye([x * a, y * b, back(x, y)], k)
+      if (p.part === 'placa') addPlate([x * a, y * b, back(x, y) - 0.05], 0, k, 0.42)
       return
     }
     const angle = p.at.angle * side
@@ -230,7 +231,33 @@ function sculpt(plan: BodyPlan, detail: number, tierOf: (p: PlacedPart) => Tier,
       })
       const tip = 0.6 * k
       s.add(sphere([from[0] + Math.cos(out) * tip, from[1] + Math.sin(out) * tip, 0.03], 0.1 * k), 5, 8, { color: '#16284a' })
+    } else if (p.part === 'espinho') {
+      s.add(spindle([from[0], from[1], 0.04], out, 0.62 * k, (u) => 0.16 * (1 - u) ** 0.8 * k), 7, 6, { color: '#f4e3c1', accent: '#b0793f', skin: SKIN.listras })
+    } else if (p.part === 'placa') {
+      addPlate([edge.x * 0.98, edge.y * 0.98, 0.08], out, k, 0.2)
+    } else if (p.part === 'cilios') {
+      for (const i of [-2, -1, 0, 1, 2]) {
+        const root: V3 = [from[0] - Math.sin(out) * 0.09 * i * k, from[1] + Math.cos(out) * 0.09 * i * k, 0.02]
+        s.add(spindle(root, out + i * 0.2, (0.5 - Math.abs(i) * 0.05) * k, (u) => 0.035 * (1 - 0.7 * u) * k), 7, 5, {
+          color: '#9ff0d0',
+          accent: '#ffffff',
+          motion: MOTION.fin,
+          amount: (u) => (i % 2 ? 1 : -1) * 0.6 * u,
+          pivot: [root[0], root[1]],
+        })
+      }
     } else if (p.part === 'olho') addEye([edge.x, edge.y, 0.12], k)
+  }
+
+  /** Escudo abaulado, comprido no sentido do contorno. */
+  function addPlate(at: V3, out: number, k: number, depth: number) {
+    const f = (u: number, v: number): V3 => {
+      const ring = Math.sin(u * Math.PI)
+      const x = Math.cos(v * TAU) * ring * depth * k
+      const y = Math.sin(v * TAU) * ring * 0.36 * k
+      return [at[0] + Math.cos(out) * x - Math.sin(out) * y, at[1] + Math.sin(out) * x + Math.cos(out) * y, at[2] + Math.cos(u * Math.PI) * 0.2 * k]
+    }
+    s.add(f, 7, 12, { color: '#8d7bb5', accent: '#d9ccf2', skin: SKIN.listras })
   }
 
   function addEye(at: V3, k: number) {

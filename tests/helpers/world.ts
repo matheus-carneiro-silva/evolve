@@ -9,7 +9,7 @@ export const IDLE: Intent = { dir: { x: 0, y: 0 }, ability: false }
 export const EAST: Intent = { dir: { x: 1, y: 0 }, ability: false }
 
 /** Só água e ninhos, para testar uma regra de cada vez. */
-export const EMPTY: MapDef = { ...GOTA, abundances: [], rocks: [], cysts: [], calm: null }
+export const EMPTY: MapDef = { ...GOTA, abundances: [], rocks: [], cysts: [], calm: null, currents: [], boss: null }
 
 /** Come algas e carne: o corpo da etapa 1, para testar regras que não dependem da boca. */
 export const OMNI_BODY: BodyPlan = {

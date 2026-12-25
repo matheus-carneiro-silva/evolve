@@ -1,6 +1,8 @@
 import { ExtrudeGeometry, Shape, SphereGeometry } from 'three'
 import { BALANCE } from '../content/balance'
+import { SPECIES } from '../content/species'
 import { STEPS_PER_SECOND } from '../core/clock'
+import { STARTERS } from '../core/items'
 import { nextFloat } from '../core/rng'
 import type { GameEvent, PartId, World } from '../core/types'
 import { Batch, blobBatch, rgb } from './batch'
@@ -10,6 +12,10 @@ import type { QualitySettings } from './quality'
 
 const GLOW = { comum: rgb('#fff3c4'), mutante: rgb('#8dffcf'), aberrante: rgb('#ff8ae2') }
 const LIFE = 0.9
+/** O que as criaturas podem soltar. */
+const DROPS = Object.values(SPECIES)
+  .flatMap((s) => s.body.parts.map((p) => p.part))
+  .filter((p) => !STARTERS.includes(p))
 
 interface Fizz {
   x: number
@@ -34,9 +40,9 @@ function heartGeometry() {
 export function createFinds(world: World, quality: QualitySettings) {
   const skin = creatureMaterial()
   const parts = new Map<PartId, Batch>(
-    [...new Set(world.map.cysts.map((c) => c.part))].map((part) => [
+    [...new Set([...world.map.cysts.map((c) => c.part), ...DROPS])].map((part) => [
       part,
-      new Batch(buildPartGeometry(part, 'comum', quality.npcDetail), skin, 8, { mood: 3, look: 2 }),
+      new Batch(buildPartGeometry(part, 'comum', quality.npcDetail), skin, 8, { mood: 4, look: 2 }),
     ]),
   )
   const bubbles = new Batch(new SphereGeometry(1, quality.scenerySegments, quality.scenerySegments), bubbleMaterial(), 48, { bubble: 3 })
@@ -47,6 +53,8 @@ export function createFinds(world: World, quality: QualitySettings) {
   const all = [...parts.values(), glow, bubbles, hearts]
   const rng = { state: 9 }
   let fizz: Fizz[] = []
+  /** Onde cada criatura estava no último quadro: quem morre já saiu do mundo quando a notícia chega. */
+  const seen = new Map<number, { x: number; y: number; radius: number }>()
   let now = 0
 
   /** Bolhas saindo de um ponto; sem direção, para todos os lados. */
@@ -66,6 +74,8 @@ export function createFinds(world: World, quality: QualitySettings) {
       for (const e of events) {
         if (e.type === 'abilityUsed')
           burst(player.pos.x - Math.cos(player.angle) * player.radius, player.pos.y - Math.sin(player.angle) * player.radius, player.radius, player.angle + Math.PI)
+        const lost = e.type === 'died' && e.by === player.id && seen.get(e.id)
+        if (lost) burst(lost.x, lost.y, lost.radius, null)
         if (e.type === 'cystOpened') {
           const { at, radius } = world.map.cysts.find((c) => c.id === e.cyst)!
           burst(at.x, at.y, radius, null)
@@ -74,9 +84,11 @@ export function createFinds(world: World, quality: QualitySettings) {
     },
     draw(center: { x: number; y: number }, view: number, seconds: number) {
       now = seconds
+      seen.clear()
+      for (const c of world.npcs) seen.set(c.id, { ...c.pos, radius: c.radius })
       const near = (p: { x: number; y: number }) => Math.hypot(p.x - center.x, p.y - center.y) < view * 1.4
       for (const b of all) b.begin()
-      const still = { mood: [0, 0, 0], look: [0, 0] }
+      const still = { mood: [0, 0, 0, 0], look: [0, 0] }
       world.map.cysts.forEach((c, i) => {
         const state = world.cysts[i]!
         if (state.open || !near(c.at)) return

@@ -1,10 +1,11 @@
 import { BALANCE } from '../content/balance'
 import { bodyCircles } from './abundance'
+import { attack } from './combat'
 import { gain, touchingMouth } from './feeding'
 import { canEngulf } from './growth'
 import { isProtected, killPlayer } from './nest'
 import { statsOf } from './stats'
-import type { Creature, GameEvent, World } from './types'
+import type { Creature, GameEvent, Vec2, World } from './types'
 
 /** Quem tem boca e tamanho para isso engole; os demais se empurram. */
 export function resolveContacts(world: World, events: GameEvent[]) {
@@ -16,7 +17,14 @@ export function resolveContacts(world: World, events: GameEvent[]) {
     for (const b of world.creatureGrid.near(a.pos, reach)) {
       if (b.id <= a.id || !a.alive || !b.alive) continue
       if (tryEngulf(world, a, b, events) || tryEngulf(world, b, a, events)) continue
-      push(a, b)
+      const touch = overlap(a, b)
+      const reach = BALANCE.spikeReach * Math.min(a.radius, b.radius)
+      if (a.species !== b.species && touch.depth > -reach * 2) {
+        const contact = { near: touch.depth > -reach, point: touch.point }
+        attack(world, a, b, contact, events)
+        attack(world, b, a, contact, events)
+      }
+      if (touch.depth > 0) push(a, b, touch)
     }
   }
   world.npcs = world.npcs.filter((c) => c.alive)
@@ -29,7 +37,7 @@ function tryEngulf(world: World, eater: Creature, target: Creature, events: Game
   const mouth = touchingMouth(eater, stats, 'carne', target)
   if (!mouth) return false
   if (target === world.player) {
-    killPlayer(world, events)
+    killPlayer(world, events, true)
     return true
   }
   target.alive = false
@@ -38,20 +46,31 @@ function tryEngulf(world: World, eater: Creature, target: Creature, events: Game
   return true
 }
 
-/** Separa dois corpos sobrepostos; o mais leve se afasta mais. */
-function push(a: Creature, b: Creature) {
+interface Touch {
+  /** Quanto os corpos se sobrepõem; negativo é a folga entre eles. */
+  depth: number
+  nx: number
+  ny: number
+  point: Vec2
+}
+
+/** Onde dois corpos ficam mais perto. */
+export function overlap(a: Creature, b: Creature): Touch {
   const limit = (a.radius + b.radius) * BALANCE.bodyCircleRadius
-  let depth = 0
-  let nx = 1
-  let ny = 0
+  let best: Touch = { depth: -Infinity, nx: 1, ny: 0, point: a.pos }
   for (const p of bodyCircles(a))
     for (const q of bodyCircles(b)) {
       const d = Math.hypot(q.x - p.x, q.y - p.y)
-      if (limit - d <= depth) continue
-      depth = limit - d
-      ;[nx, ny] = d > 1e-6 ? [(q.x - p.x) / d, (q.y - p.y) / d] : [1, 0]
+      if (limit - d <= best.depth) continue
+      const [nx, ny] = d > 1e-6 ? [(q.x - p.x) / d, (q.y - p.y) / d] : [1, 0]
+      const out = a.radius * BALANCE.bodyCircleRadius
+      best = { depth: limit - d, nx, ny, point: { x: p.x + nx * out, y: p.y + ny * out } }
     }
-  if (!depth) return
+  return best
+}
+
+/** Separa dois corpos sobrepostos; o mais leve se afasta mais. */
+function push(a: Creature, b: Creature, { depth, nx, ny }: Touch) {
   const [ma, mb] = [a.radius ** 2, b.radius ** 2]
   const shareA = mb / (ma + mb)
   a.pos.x -= nx * depth * shareA

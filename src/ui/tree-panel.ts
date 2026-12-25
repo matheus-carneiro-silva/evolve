@@ -47,11 +47,10 @@ function outline(region: Trait, r: number): string {
   return `M${Array.from({ length: sides }, (_, i) => point(i)).join('L')}Z`
 }
 const RADIUS: Record<TreeNode['kind'], number> = { pequeno: 0.3, notavel: 0.42, mutacao: 0.48 }
-const ICON: Record<StatId, string> = { velocidade: '»', giro: '↻', visao: '◉', rendimento: '✚', alcance: '◡', duracaoJato: '≋', recargaJato: '≋' }
+const ICON: Record<StatId, string> = { velocidade: '»', giro: '↻', visao: '◉', rendimento: '✚', alcance: '◡', duracaoJato: '≋', recargaJato: '≋', vida: '♥', dano: '✶', defesa: '◈' }
 const REGION_AT: Record<Trait, Vec2> = { membrana: { x: 0, y: -10.1 }, motilidade: { x: 7.4, y: 8.4 }, nucleo: { x: -7.4, y: 8.4 } }
 
-function icon({ kind, later, effects: [e] }: TreeNode): string {
-  if (later) return '·'
+function icon({ kind, effects: [e] }: TreeNode): string {
   if (kind !== 'pequeno') return kind === 'notavel' ? '★' : '✦'
   if (!e || 'rule' in e) return ''
   return 'trait' in e ? `+${e.add}` : ICON[e.stat]
@@ -252,9 +251,8 @@ export function createTreePanel(on: TreeActions) {
         ...(state.tree.length ? [h('div', { className: 'tree-actions' }, act(TEXT.resetTree, on.reset))] : []),
       ]
     }
-    const effects = n.later ? TEXT.later : n.effects.map(effectText).join(' ')
+    const effects = n.effects.map(effectText).join(' ')
     const top = [h('strong', {}, n.name), h('p', {}, `${TEXT.kinds[n.kind]}${effects}`)]
-    if (n.later) return top
     if (!state.tree.includes(n.id)) {
       const path = pathTo(state.tree, n.id)
       return [...top, ...(path.length > 1 ? [h('p', {}, TEXT.pathOf(path.length))] : []), ...offer(path)]
@@ -272,11 +270,11 @@ export function createTreePanel(on: TreeActions) {
     const has = (id: string) => id === CENTER || tree.includes(id)
     for (const { n, i, el } of spots) {
       const own = tree.includes(n.id)
-      const open = !own && !n.later && n.links.some(has)
-      const now = own ? 'own' : n.later ? 'later' : open ? 'open' : 'far'
+      const open = !own && n.links.some(has)
+      const now = own ? 'own' : open ? 'open' : 'far'
       const mark = `${n.region} ${n.kind} ${now}${path.includes(n.id) ? ' path' : ''}${tied.includes(n.id) ? ' tied' : ''}${n.id === selected ? ' on' : ''}`
       el.setAttribute('class', mark)
-      const what = n.later ? '' : `${n.effects.map(effectText).join(' ')}, `
+      const what = `${n.effects.map(effectText).join(' ')}, `
       el.setAttribute('aria-label', `${n.name} ${i + 1}: ${what}${TEXT.nodeState[now]}`)
     }
     for (const { a, b, el } of edges) {

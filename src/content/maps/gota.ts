@@ -57,16 +57,23 @@ export const GOTA: MapDef = {
     { at: { x: 6.5, y: 91.2 }, radius: 4 },
   ],
   cysts: [
-    { id: 'estreito', at: { x: -40, y: 0 }, radius: 2.2, part: 'nadadeira' },
+    { id: 'passagem', at: { x: -40, y: 0 }, radius: 2.2, part: 'espinho', fixed: true },
+    { id: 'estreito', at: { x: -54, y: 12 }, radius: 1.4, part: 'nadadeira' },
     { id: 'calma', at: { x: -108, y: 26 }, radius: 1.4, part: 'tromba' },
     { id: 'fartura-1', at: { x: 58, y: 46 }, radius: 1.4, part: 'jato' },
     { id: 'fartura-2', at: { x: 33, y: 22 }, radius: 1.4, part: 'mandibula' },
-    { id: 'borda-1', at: { x: 97, y: 74 }, radius: 1.4, part: 'jato' },
+    { id: 'borda-1', at: { x: 97, y: 74 }, radius: 1.4, part: 'jato', guard: 'mordisco' },
     { id: 'borda-2', at: { x: 15, y: -120 }, radius: 1.4, part: 'nadadeira' },
     { id: 'pedras-1', at: { x: 95, y: -20 }, radius: 1.4, part: 'mandibula' },
-    { id: 'pedras-2', at: { x: 0, y: 95 }, radius: 1.4, part: 'tromba' },
+    { id: 'pedras-2', at: { x: 0, y: 95 }, radius: 1.4, part: 'tromba', guard: 'espeto' },
   ],
   abundances: [
     { id: 'a1', at: { x: 45, y: 35 }, radius: 9, kind: 'algas', crowd: 1.8, regrowSeconds: 180 },
+    { id: 'a2', at: { x: 2, y: -48 }, radius: 9, kind: 'carcaca', crowd: 3, regrowSeconds: 180 },
   ],
+  currents: [
+    { from: { x: -28, y: 14 }, to: { x: -14, y: 74 }, width: 6 },
+    { from: { x: 112, y: -52 }, to: { x: 118, y: 0 }, width: 5 },
+  ],
+  boss: { id: 'bolhao', at: { x: 110, y: 28 }, radius: 16 },
 }

@@ -50,10 +50,10 @@ export const creatureMaterial = () =>
     uniforms: shared,
     vertexShader: /* glsl */ `
       attribute vec3 color; attribute vec3 accent; attribute vec4 motion; attribute float skin;
-      attribute vec3 mood;  // fase, ameaça, ritmo do nado
+      attribute vec4 mood;  // fase, ameaça, ritmo do nado, golpe recente
       attribute vec2 look;  // direção do olhar, no espaço do corpo
       uniform float uTime; uniform float uSway;
-      varying vec3 vColor, vAccent, vNormal, vWorld, vLocal; varying float vSkin, vMenace;
+      varying vec3 vColor, vAccent, vNormal, vWorld, vLocal; varying float vSkin, vMenace, vHurt;
 
       mat2 spin(float a) { return mat2(cos(a), sin(a), -sin(a), cos(a)); }
 
@@ -76,11 +76,11 @@ export const creatureMaterial = () =>
         mat4 m = modelMatrix * instanceMatrix;
         vec4 world = m * vec4(p, 1.0);
         vWorld = world.xyz; vNormal = mat3(m) * n; vLocal = position;
-        vColor = color; vAccent = accent; vSkin = skin; vMenace = mood.y;
+        vColor = color; vAccent = accent; vSkin = skin; vMenace = mood.y; vHurt = mood.w;
         gl_Position = projectionMatrix * viewMatrix * world;
       }`,
     fragmentShader: /* glsl */ `
-      varying vec3 vColor, vAccent, vNormal, vWorld, vLocal; varying float vSkin, vMenace; uniform float uTime;
+      varying vec3 vColor, vAccent, vNormal, vWorld, vLocal; varying float vSkin, vMenace, vHurt; uniform float uTime;
       ${FOG}
       ${LIGHT}
       float spots(vec2 p) {
@@ -103,6 +103,7 @@ export const creatureMaterial = () =>
         vec3 col = wet(mix(vColor, vAccent, mark), n, view, 1.0);
         float rim = smoothstep(0.62, 0.3, dot(n, view));
         col = mix(col, vec3(0.05, 0.03, 0.09), rim * vMenace * 0.92);
+        col = mix(col, vec3(1.0, 0.32, 0.26), vHurt * 0.75);
         gl_FragColor = vec4(murk(col, vWorld), 1.0);
       }`,
   })
@@ -153,8 +154,9 @@ export const blobMaterial = (gloss: number, stripes: number, rough = false) =>
   })
 
 /** Bloco de fartura: casca folhosa por fora e polpa clara onde morderam. A forma vem do mapa de profundidade. */
-export const blockMaterial = (map: Texture, reach: number, cell: number) =>
+export const blockMaterial = (map: Texture, reach: number, cell: number, meat: boolean) =>
   new ShaderMaterial({
+    defines: meat ? { MEAT: 1 } : {},
     uniforms: {
       ...shared,
       uMap: { value: map },
@@ -186,6 +188,12 @@ export const blockMaterial = (map: Texture, reach: number, cell: number) =>
         vec3 skin = mix(vec3(0.33, 0.63, 0.24), vec3(0.62, 0.84, 0.38), vein * 0.55);
         float grain = 0.5 + 0.5 * sin(vAt.x * 7.0 + sin(vAt.y * 9.0)) * sin(vAt.y * 8.0);
         vec3 pulp = mix(vec3(0.86, 0.9, 0.5), vec3(1.0, 0.98, 0.76), grain);
+        #ifdef MEAT
+        // Couro pálido por fora, carne com costelas por dentro.
+        skin = mix(vec3(0.72, 0.5, 0.5), vec3(0.88, 0.72, 0.66), vein * 0.6);
+        float rib = smoothstep(0.75, 0.95, sin(vAt.x * 1.9));
+        pulp = mix(mix(vec3(0.82, 0.24, 0.27), vec3(0.95, 0.45, 0.42), grain), vec3(1.0, 0.95, 0.84), rib);
+        #endif
         float bitten = smoothstep(0.02, 0.3, d.y - d.x) * smoothstep(1.0, 0.45, d.x);
         vec3 base = mix(mix(skin, pulp, bitten), vec3(0.36, 0.38, 0.27), uDry * 0.85);
         vec3 col = wet(base, n, normalize(cameraPosition - vWorld), 0.55 * (1.0 - uDry));
@@ -225,6 +233,24 @@ export const bubbleMaterial = () =>
         col = mix(col, vec3(1.0, 0.97, 0.82), crack);
         float alpha = clamp(0.16 + rim * 0.7 + shine + crack * 0.85, 0.0, 1.0) * vBubble.y;
         gl_FragColor = vec4(murk(col, vWorld), alpha);
+      }`,
+  })
+
+/** Barra de vida: cheia à esquerda, com a cor de quanto resta. */
+export const lifeMaterial = () =>
+  new ShaderMaterial({
+    transparent: true,
+    depthTest: false,
+    depthWrite: false,
+    vertexShader: /* glsl */ `
+      attribute float share; varying vec2 vUv; varying float vShare;
+      void main() { vUv = uv; vShare = share; gl_Position = projectionMatrix * viewMatrix * modelMatrix * instanceMatrix * vec4(position, 1.0); }`,
+    fragmentShader: /* glsl */ `
+      varying vec2 vUv; varying float vShare;
+      void main() {
+        vec3 full = mix(vec3(1.0, 0.33, 0.3), vec3(0.62, 0.9, 0.36), smoothstep(0.25, 0.7, vShare));
+        float on = step(vUv.x, vShare);
+        gl_FragColor = vec4(mix(vec3(0.02, 0.16, 0.19), full, on), mix(0.6, 0.95, on));
       }`,
   })
 

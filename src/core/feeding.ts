@@ -22,12 +22,13 @@ export function touchingMouth(c: Creature, stats: Stats, kind: FoodKind, target:
 export function gain(world: World, kind: FoodKind, foodRadius: number, mouth: Mouth, events: GameEvent[]) {
   const { state, player } = world
   const amount = BALANCE.foodValue[kind] * mouth.eats[kind] * foodYield(foodRadius, player.radius)
+  const dna = amount * BALANCE.dnaShare
   state.growth += amount
-  state.dnaEarned += amount
+  state.dnaEarned += dna
   const { ability, tick } = world
   if (world.stats.rules.has('jato-faminto'))
     ability.readyAt = Math.max(Math.min(tick, ability.readyAt), ability.readyAt - BALANCE.hungryJetSeconds * STEPS_PER_SECOND)
-  events.push({ type: 'ate', food: kind, dna: amount, growth: amount })
+  events.push({ type: 'ate', food: kind, dna, growth: amount })
   const reached = levelForGrowth(state.growth)
   while (state.level < reached) events.push({ type: 'levelUp', level: ++state.level })
 }
@@ -53,16 +54,21 @@ function drawn(from: Vec2, to: Vec2, radius: number): Vec2 {
   return { x: from.x + (to.x - from.x) * pull, y: from.y + (to.y - from.y) * pull }
 }
 
-/** Quimiotaxia: a comida em volta vem até a boca que mais aproveita dela, sem atravessar pedra. */
+/** Cílios e quimiotaxia: a comida em volta vem até a boca que mais aproveita dela, sem atravessar pedra. */
 function attract(world: World) {
   const { player, stats, foods } = world
-  if (!stats.rules.has('quimiotaxia')) return
   for (const f of foods) {
-    if (!stats.eats[f.kind] || dist(f.pos, player.pos) > player.radius * BALANCE.chemotaxisReach + f.radius) continue
+    // O que está debaixo do corpo vem sempre, para ninguém rodar em volta de comida que já alcançou.
+    const under = dist(f.pos, player.pos) < player.radius
+    if (!stats.eats[f.kind] || (!under && dist(f.pos, player.pos) > player.radius * stats.lure + f.radius)) continue
     const mouth = stats.mouths.reduce((a, b) => (b.eats[f.kind] > a.eats[f.kind] ? b : a))
     const next = drawn(f.pos, mouthPoint(player, mouth), player.radius)
-    if (clearOfRocks(world, next, f.radius)) f.pos = next
+    if (under || clearOfRocks(world, next, f.radius)) f.pos = next
   }
+  // Com ímã, as peças soltas também vêm.
+  if (!stats.rules.has('ima')) return
+  for (const p of world.pickups)
+    if (dist(p.pos, player.pos) < player.radius * stats.lure * 2) p.pos = drawn(p.pos, player.pos, player.radius)
 }
 
 /** Jogador e presas comem as algas que tocam com a boca. */

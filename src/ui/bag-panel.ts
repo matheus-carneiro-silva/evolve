@@ -20,7 +20,7 @@ interface BagActions {
   melt(item: Item): void
 }
 type Group = PartDef['group'] | 'todas'
-const GROUPS: Group[] = ['todas', 'boca', 'nado', 'habilidade']
+const GROUPS: Group[] = ['todas', 'boca', 'nado', 'defesa', 'habilidade']
 
 /** As peças guardadas, com o que cada uma pede e muda. */
 export function createBagPanel(on: BagActions, picture: (item: Item) => string) {

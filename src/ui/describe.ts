@@ -1,6 +1,8 @@
+import { BALANCE } from '../content/balance'
 import { BONUSES } from '../content/bonuses'
 import { PARTS } from '../content/parts'
 import { itemName } from '../core/items'
+import { angleDelta } from '../core/vec'
 import type { Item, Needs, PartId, Stats, Trait, TreeEffect } from '../core/types'
 import { TEXT } from './strings'
 
@@ -35,6 +37,16 @@ export function effectText(e: TreeEffect): string {
   return who + ('rule' in e ? TEXT.rules[e.rule] : `${percent(e.percent)} de ${TEXT.stats[e.stat]}`)
 }
 
+/** O golpe mais forte, em parte da vida normal. */
+export const attackOf = ({ spikes, mouths }: Stats) =>
+  Math.max(0, ...spikes.map((s) => s.value), ...mouths.map((m) => m.bite)) / BALANCE.life
+/** Quanto segura de um golpe vindo de qualquer lado, em média. */
+export const guardOf = ({ guards }: Stats) => {
+  const around = Array.from({ length: 36 }, (_, i) => (i / 18) * Math.PI)
+  const held = (a: number) => guards.reduce((sum, s) => sum + (Math.abs(angleDelta(s.angle, a)) <= s.half ? s.value : 0), 0)
+  return around.reduce((sum, a) => sum + Math.min(BALANCE.maxBlock, held(a)), 0) / around.length
+}
+
 /** O que muda nos números entre duas montagens. */
 export function describeChange(before: Stats, after: Stats): string {
   const pairs: [string, number][] = [
@@ -43,6 +55,9 @@ export function describeChange(before: Stats, after: Stats): string {
     [TEXT.meters.vision, after.vision - before.vision],
     [TEXT.meters.alga, after.eats.alga - before.eats.alga],
     [TEXT.meters.carne, after.eats.carne - before.eats.carne],
+    [TEXT.meters.attack, attackOf(after) - attackOf(before)],
+    [TEXT.meters.guard, guardOf(after) - guardOf(before)],
+    [TEXT.life, after.life / before.life - 1],
   ]
   return pairs
     .filter(([, by]) => Math.round(by * 100) !== 0)

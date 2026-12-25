@@ -3,8 +3,9 @@ import type { Grid } from './grid'
 export type Vec2 = { x: number; y: number }
 export type Id = number
 
-export type PartId = 'filtro' | 'mandibula' | 'tromba' | 'olho' | 'cauda' | 'nadadeira' | 'jato'
-export type SpeciesId = 'pingo' | 'virgula' | 'bocarra'
+export type PartId = 'filtro' | 'mandibula' | 'tromba' | 'olho' | 'cauda' | 'nadadeira' | 'jato' | 'espinho' | 'placa' | 'cilios'
+export type SpeciesId = 'pingo' | 'virgula' | 'bocarra' | 'espeto' | 'mordisco' | 'bolhao'
+export type BossId = 'bolhao'
 export type MapId = 'gota'
 export type NestId = string
 
@@ -51,7 +52,24 @@ export type StatId =
   | 'alcance'
   | 'duracaoJato'
   | 'recargaJato'
-export type RuleId = 'planar' | 'triturar' | 'sifao' | 'esguicho' | 'jato-faminto' | 'cauda-livre' | 'quimiotaxia'
+  | 'vida'
+  | 'dano'
+  | 'defesa'
+export type RuleId =
+  | 'planar'
+  | 'triturar'
+  | 'sifao'
+  | 'esguicho'
+  | 'jato-faminto'
+  | 'cauda-livre'
+  | 'quimiotaxia'
+  | 'venenoso'
+  | 'ricochete'
+  | 'ima'
+  | 'toxinas'
+  | 'casca-viva'
+  | 'fotossintese'
+  | 'frenetico'
 
 /** O que uma célula tem de corpo, movimento e controle. Vem só da árvore. */
 export type Trait = 'membrana' | 'motilidade' | 'nucleo'
@@ -71,8 +89,6 @@ export interface TreeNode {
   /** Vizinhos, nos dois sentidos, ou 'centro'. */
   links: string[]
   effects: TreeEffect[]
-  /** Depende de vida ou dano: ainda não dá para comprar. */
-  later?: true
 }
 export type Effect = { stat: 'velocidade' | 'giro' | 'visao'; percent: number }
 
@@ -86,12 +102,22 @@ export interface BonusDef {
 
 export interface PartDef {
   name: string
-  group: 'boca' | 'nado' | 'sentido' | 'habilidade'
+  group: 'boca' | 'nado' | 'defesa' | 'sentido' | 'habilidade'
   /** Onde a peça pode ir: no contorno, nas costas ou nos dois. */
   slots: ('edge' | 'back')[]
   effects: Effect[]
   /** Quanto aproveita de cada alimento. */
   eats?: Record<FoodKind, number>
+  /** Dano da mordida. */
+  bite?: number
+  /** Fere quem encosta neste setor: dano e meia abertura. */
+  spike?: { damage: number; half: number }
+  /** Parte do dano que segura neste setor; nas costas, segura um pouco em tudo. */
+  guard?: { block: number; half: number; back?: number }
+  /** Atrai a comida solta até tantos raios do corpo. */
+  lure?: number
+  /** Duração e recarga, em segundos. */
+  power?: { seconds: number; recharge: number }
   /** Rende inteira só no terço de trás. */
   bestBehind?: boolean
   /** O que a peça achada pede: a característica principal e a que a aberrante pede a mais. */
@@ -105,6 +131,15 @@ export interface Mouth {
   eats: Record<FoodKind, number>
   /** Puxa a comida solta que estiver perto. */
   pulls: boolean
+  bite: number
+}
+
+/** Pedaço do contorno que fere ou protege, em ângulos do corpo. */
+export interface Sector {
+  angle: number
+  half: number
+  /** Dano que causa ou parte do dano que segura. */
+  value: number
 }
 
 /** O que a build faz: multiplicadores sobre o valor básico. */
@@ -118,7 +153,14 @@ export interface Stats {
   engulf: number
   mouths: Mouth[]
   rules: ReadonlySet<RuleId>
-  jet: { seconds: number; recharge: number } | null
+  ability: { part: PartId; seconds: number; recharge: number } | null
+  life: number
+  spikes: Sector[]
+  guards: Sector[]
+  /** Golpes que envenenam. */
+  venom: boolean
+  /** De quantos raios a comida vem. */
+  lure: number
 }
 
 export interface Circle {
@@ -132,6 +174,18 @@ export type CystId = string
 export interface CystDef extends Circle {
   id: CystId
   part: PartId
+  /** Sempre comum, e nunca vira DNA. */
+  fixed?: true
+  /** Criatura que não sai de perto. */
+  guard?: SpeciesId
+}
+
+/** Faixa de água que arrasta quem passa. */
+export interface CurrentDef {
+  from: Vec2
+  to: Vec2
+  /** Meia largura. */
+  width: number
 }
 
 export interface NestDef {
@@ -160,6 +214,9 @@ export interface MapDef {
   /** Onde o gigante não entra. */
   calm: Circle | null
   abundances: AbundanceDef[]
+  currents: CurrentDef[]
+  /** Raio da arena em volta do chefe. */
+  boss: ({ id: BossId } & Circle) | null
 }
 
 export interface PlayerState {
@@ -191,9 +248,13 @@ export interface Creature {
   alive: boolean
   /** Passo até o qual mastiga a última mordida no bloco. */
   chewUntil: number
+  hp: number
+  /** Passo do último dano sofrido. */
+  hurtAt: number
+  poison: { until: number; by: Id } | null
 }
 
-export type AiState = 'passear' | 'comer' | 'fartura' | 'cacar' | 'fugir'
+export type AiState = 'passear' | 'comer' | 'fartura' | 'cacar' | 'lutar' | 'fugir'
 
 export interface Mind {
   state: AiState
@@ -205,6 +266,22 @@ export interface Mind {
   hunger: number
   /** Passo até o qual o caçador descansa. */
   tiredUntil: number
+  /** Quem feriu esta criatura, e até quando ela se lembra. */
+  foe: Id | null
+  foeUntil: number
+  /** Passo até o qual se afasta depois de um golpe. */
+  recoilUntil: number
+  /** Cisto que protege. */
+  guard: CystId | null
+}
+
+export interface Boss {
+  id: BossId
+  body: Npc
+  phase: 'dorme' | 'mirar' | 'inflar' | 'investir' | 'cansado'
+  since: number
+  /** Direção da investida. */
+  aim: number
 }
 
 export interface AbundanceState {
@@ -235,7 +312,8 @@ export type Npc = Creature & { species: SpeciesId; mind: Mind }
 
 export interface SpeciesDef {
   id: SpeciesId
-  role: 'presa' | 'gigante'
+  role: 'presa' | 'rival' | 'gigante' | 'chefe'
+  life?: number
   body: BodyPlan
   radius: [number, number]
   /** Fração da velocidade base do jogador no nível atual. */
@@ -275,7 +353,12 @@ export interface World {
   abundances: AbundanceState[]
   cysts: { id: CystId; hits: number; open: boolean }[]
   /** Peças soltas na água, esperando alguém pegar. */
-  pickups: { item: Item; pos: Vec2; cyst: CystId }[]
+  pickups: { item: Item; pos: Vec2; cyst: CystId | null }[]
+  boss: Boss | null
+  /** Chefes já vencidos. */
+  bosses: BossId[]
+  /** Passo do último golpe de cada atacante em cada alvo. */
+  strikes: Map<string, number>
   /** Passo a partir do qual avisa de novo que a bolsa está cheia. */
   bagWarnAt: number
   creatureGrid: Grid<Creature>
@@ -300,7 +383,11 @@ export type GameEvent =
   | { type: 'ate'; food: FoodKind; dna: number; growth: number }
   | { type: 'levelUp'; level: number }
   | { type: 'died'; id: Id; by: Id }
-  | { type: 'playerDied' }
+  | { type: 'playerDied'; eaten: boolean }
+  | { type: 'hit'; id: Id; by: Id; amount: number }
+  | { type: 'won'; dna: number }
+  | { type: 'bossPhase'; boss: BossId; phase: Boss['phase'] }
+  | { type: 'bossDefeated'; boss: BossId }
   | { type: 'cystHit' | 'cystOpened'; cyst: CystId }
   | { type: 'itemFound'; item: Item }
   | { type: 'bagFull' }

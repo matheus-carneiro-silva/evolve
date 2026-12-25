@@ -18,9 +18,9 @@ export function createPictures(gl: WebGLRenderer) {
     const geometry = buildPartGeometry(part, tier, 1)
     geometry.computeBoundingSphere()
     const reach = geometry.boundingSphere!.radius
-    const batch = new Batch(geometry, creatureMaterial(), 1, { mood: 3, look: 2 })
+    const batch = new Batch(geometry, creatureMaterial(), 1, { mood: 4, look: 2 })
     batch.begin()
-    batch.add(0, 0, 0, Math.PI / 3, 1, 1, 1, { mood: [0, 0, 0], look: [1, 0] })
+    batch.add(0, 0, 0, Math.PI / 3, 1, 1, 1, { mood: [0, 0, 0, 0], look: [1, 0] })
     batch.end()
     const scene = new Scene()
     scene.add(batch.mesh)

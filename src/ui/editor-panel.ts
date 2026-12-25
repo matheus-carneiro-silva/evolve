@@ -1,6 +1,6 @@
 import type { BodyPlan, PartDef, Stats } from '../core/types'
 import { BALANCE } from '../content/balance'
-import { nameOf, rulesOf } from './describe'
+import { attackOf, guardOf, nameOf, rulesOf } from './describe'
 import type { Offer } from './describe'
 import { h } from './dom'
 import { TEXT } from './strings'
@@ -9,7 +9,7 @@ import { TEXT } from './strings'
 export type Mode = 'corpo' | 'bolsa' | 'arvore'
 const MODES: Mode[] = ['corpo', 'bolsa', 'arvore']
 export type Tab = PartDef['group'] | 'corpo'
-const TABS: Tab[] = ['boca', 'nado', 'sentido', 'habilidade', 'corpo']
+const TABS: Tab[] = ['boca', 'nado', 'defesa', 'sentido', 'habilidade', 'corpo']
 const COLORS = ['#ff8a5c', '#ff6f91', '#b57bee', '#5b8def', '#38b6c9', '#5cc46b', '#c9d94a', '#ffd23f', '#f4f1e8', '#6b5b73']
 const COLORS2 = ['#ffd98a', '#ffc2d4', '#e6d2ff', '#c9dcff', '#bdf3f1', '#d3f7c4', '#fbffc2', '#fff3b8', '#ffffff', '#3a2f45']
 const PATTERNS: BodyPlan['pattern'][] = ['listras', 'pintas', 'liso']
@@ -55,7 +55,7 @@ export function createEditorPanel(root: HTMLElement, on: PanelActions, picture: 
   const redo = button(TEXT.redo, on.redo, 'icon', '↷')
   const leave = button(TEXT.done, on.leave, 'main')
   const meters = Object.fromEntries(
-    (['speed', 'turn', 'vision', 'alga', 'carne'] as const).map((key) => {
+    (['speed', 'turn', 'vision', 'alga', 'carne', 'attack', 'guard'] as const).map((key) => {
       const fill = h('i')
       const el = h('div', { className: 'ed-meter', role: 'meter', ariaLabel: TEXT.meters[key] }, h('span', {}, TEXT.meters[key]), h('div', { className: 'bar' }, fill))
       return [key, { el, fill }]
@@ -147,6 +147,8 @@ export function createEditorPanel(root: HTMLElement, on: PanelActions, picture: 
       meter('vision', stats.vision, BALANCE.maxVisionBonus)
       meter('alga', stats.eats.alga, 1.25)
       meter('carne', stats.eats.carne, 1.25)
+      meter('attack', attackOf(stats), 0.3)
+      meter('guard', guardOf(stats), BALANCE.maxBlock)
     },
     show(state: PanelState) {
       this.preview(state.stats)

@@ -5,11 +5,14 @@ import { blobMaterial } from './materials'
 import type { QualitySettings } from './quality'
 
 const ALGA = { tint: rgb('#7cc843'), tint2: rgb('#dff48a') }
+const MEAT = { tint: rgb('#e0525c'), tint2: rgb('#ffc0a8') }
 const DEEP = { tint: rgb('#2c8f86'), tint2: rgb('#58b796') }
 const DUST = { tint: rgb('#d6fff0'), tint2: rgb('#d6fff0') }
 const ROCK = { tint: rgb('#3f5a5c'), tint2: rgb('#6d8478') }
 const NEST = { tint: rgb('#f7a8b8'), tint2: rgb('#ffe3c2') }
 const PEARL = { tint: rgb('#fff6da'), tint2: rgb('#ffd9a0') }
+
+const STREAKS = 26
 
 interface Floating {
   x: number
@@ -32,7 +35,7 @@ export function createProps(map: MapDef, quality: QualitySettings) {
   const soft = blobMaterial(0.25, 0)
   const shiny = blobMaterial(1, 1)
   const deep = blobBatch(soft, quality.blobs, 24)
-  const dust = blobBatch(soft, quality.dust, 5)
+  const dust = blobBatch(soft, quality.dust + map.currents.length * STREAKS, 5)
   const food = blobBatch(shiny, 250, quality.foodSegments)
   const scenery = blobBatch(soft, 160, quality.scenerySegments)
   const rocks = blobBatch(blobMaterial(0.12, 0, true), 48, quality.scenerySegments)
@@ -100,6 +103,21 @@ export function createProps(map: MapDef, quality: QualitySettings) {
           phase: [d.phase],
         })
       }
+      // Riscos claros correndo com a água mostram para onde a correnteza leva.
+      for (const [k, { from, to, width }] of map.currents.entries()) {
+        const [dx, dy] = [to.x - from.x, to.y - from.y]
+        const length = Math.hypot(dx, dy)
+        const angle = Math.atan2(dy, dx)
+        for (let i = 0; i < STREAKS; i++) {
+          const along = (now * 0.12 + i * 0.618 + k * 0.3) % 1
+          const across = (((i * 7) % STREAKS) / STREAKS - 0.5) * 1.7 * width
+          const x = from.x + dx * along - Math.sin(angle) * across
+          const y = from.y + dy * along + Math.cos(angle) * across
+          if (Math.hypot(x - center.x, y - center.y) > view * 1.2) continue
+          const thick = view * 0.0035 * Math.sin(along * Math.PI)
+          dust.add(x, y, -0.6, angle, (length / STREAKS) * 1.1 * Math.sin(along * Math.PI), thick, thick, { ...DUST, phase: [0] })
+        }
+      }
       dust.end()
 
       food.begin()
@@ -107,7 +125,7 @@ export function createProps(map: MapDef, quality: QualitySettings) {
         const since = born.get(f.id) ?? now
         born.set(f.id, since)
         const s = f.radius * Math.min(1, 0.15 + (now - since) * 2.5)
-        food.add(f.pos.x, f.pos.y, 0, f.id * 1.7, s, s * 0.8, s * 0.8, { ...ALGA, phase: [f.id % 9] })
+        food.add(f.pos.x, f.pos.y, 0, f.id * 1.7, s, s * 0.8, s * 0.8, { ...(f.kind === 'carne' ? MEAT : ALGA), phase: [f.id % 9] })
       }
       food.end()
       if (born.size > 800) {

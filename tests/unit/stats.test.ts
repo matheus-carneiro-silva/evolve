@@ -18,7 +18,7 @@ test('corpo inicial', () => {
   expect(s.turn).toBeCloseTo(1)
   expect(s.vision).toBeCloseTo(1.25)
   expect(s.eats).toEqual({ alga: 1, carne: 0 })
-  expect(s.jet).toBeNull()
+  expect(s.ability).toBeNull()
 })
 
 test.each([[180, 1.15], [121, 1.15], [119, 1.075], [60, 1.075], [-60, 1.075]])('cauda a %d° dá velocidade %f', (angle, speed) => {

@@ -10,6 +10,21 @@ export const inCalm = (world: World, p: Vec2, margin = 0) =>
 export const clearOfRocks = (world: World, p: Vec2, margin: number) =>
   world.map.rocks.every((r) => dist(r.at, p) > r.radius + margin)
 
+/** O ponto mais perto que não fica dentro de pedra, onde ninguém alcançaria. */
+export function outOfRocks({ map }: World, p: Vec2, margin: number): Vec2 {
+  const out = { ...p }
+  const near = map.rocks.filter((r) => dist(r.at, p) < r.radius + margin * 3)
+  // Sair de uma pedra pode levar para dentro da vizinha: repete até assentar.
+  for (const { at, radius } of Array.from({ length: 8 }, () => near).flat()) {
+    const d = dist(out, at)
+    if (d >= radius + margin) continue
+    const [nx, ny] = d > 1e-6 ? [(out.x - at.x) / d, (out.y - at.y) / d] : [1, 0]
+    out.x = at.x + nx * (radius + margin)
+    out.y = at.y + ny * (radius + margin)
+  }
+  return out
+}
+
 /** Empurra para fora qualquer parte do corpo que entrar no círculo. */
 export function pushOut(c: Creature, { at, radius }: Circle) {
   if (dist(c.pos, at) > radius + c.radius * 1.2) return
@@ -27,15 +42,18 @@ export function pushOut(c: Creature, { at, radius }: Circle) {
 export function collideRocks(world: World) {
   for (const c of [world.player, ...world.npcs]) {
     for (const rock of world.map.rocks) pushOut(c, rock)
-    if (c.species !== 'player' && SPECIES[c.species].role === 'gigante') keepOutOfCalm(world, c)
+    if (c.species !== 'player' && ['gigante', 'rival'].includes(SPECIES[c.species].role)) {
+      keepOut(c, world.map.calm)
+      keepOut(c, world.boss && world.map.boss)
+    }
   }
 }
 
-function keepOutOfCalm({ map: { calm } }: World, c: Creature) {
-  if (!calm) return
-  const d = dist(c.pos, calm.at)
-  if (d >= calm.radius) return
-  const [nx, ny] = d > 1e-6 ? [(c.pos.x - calm.at.x) / d, (c.pos.y - calm.at.y) / d] : [1, 0]
-  c.pos.x = calm.at.x + nx * (calm.radius + 1e-6)
-  c.pos.y = calm.at.y + ny * (calm.radius + 1e-6)
+function keepOut(c: Creature, area: Circle | null) {
+  if (!area) return
+  const d = dist(c.pos, area.at)
+  if (d >= area.radius) return
+  const [nx, ny] = d > 1e-6 ? [(c.pos.x - area.at.x) / d, (c.pos.y - area.at.y) / d] : [1, 0]
+  c.pos.x = area.at.x + nx * (area.radius + 1e-6)
+  c.pos.y = area.at.y + ny * (area.radius + 1e-6)
 }

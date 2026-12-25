@@ -12,7 +12,7 @@ export function createBlock(spot: AbundanceDef, segments: number) {
   map.magFilter = map.minFilter = LinearFilter
   const cell = (2 * reach) / (BLOCK_CELLS - 1)
   // O centro da primeira casa fica meia casa para dentro da textura.
-  const material = blockMaterial(map, reach + cell / 2, cell)
+  const material = blockMaterial(map, reach + cell / 2, cell, spot.kind === 'carcaca')
   const geometry = new PlaneGeometry(2 * reach, 2 * reach, segments, segments)
   const mesh = new Mesh(geometry, material)
   mesh.position.set(spot.at.x, spot.at.y, 0)

@@ -24,6 +24,8 @@ jobs:
         with: { distribution: temurin, java-version: 21, cache: gradle }
       - run: npm ci
       - run: npm run build
+        env:
+          VITE_CLOUD_URL: ${{ vars.EVOLVE_URL }}
       - run: npx cap sync android
       - run: echo "EVOLVE_VERSION_CODE=$(( $(date +%s) / 60 ))" >> "$GITHUB_ENV"
 

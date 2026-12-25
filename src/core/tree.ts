@@ -17,7 +17,7 @@ export const treeCost = (tree: readonly string[]) =>
 export const dnaLeft = ({ dnaEarned, tree }: Pick<PlayerState, 'dnaEarned' | 'tree'>) =>
   Math.round((dnaEarned - treeCost(tree)) * 1e6) / 1e6 + 0
 
-/** Do que já se tem até o primeiro nó que serve, sem passar pelos que ainda não chegaram. */
+/** Do que já se tem até o primeiro nó que serve. */
 function search(tree: readonly string[], good: (n: TreeNode) => boolean): string[] {
   const from = new Map<string, string | null>([CENTER, ...tree].map((id) => [id, null]))
   // Notáveis e mutações são sempre pontas, então o caminho mais curto é o mais barato.
@@ -25,7 +25,7 @@ function search(tree: readonly string[], good: (n: TreeNode) => boolean): string
   for (const id of queue) {
     const links = id === CENTER ? Object.values(TREE).filter((n) => n.links.includes(CENTER)) : (TREE[id]?.links ?? []).flatMap((l) => TREE[l] ?? [])
     for (const n of links) {
-      if (from.has(n.id) || n.later) continue
+      if (from.has(n.id)) continue
       from.set(n.id, id)
       queue.push(n.id)
       if (!good(n)) continue
@@ -69,7 +69,7 @@ export function dependents(tree: readonly string[], id: string): string[] {
 
 /** Só o que existe, está ligado e o DNA paga. O DNA do que sair volta sozinho. */
 export function cleanTree(tree: readonly string[], dna: number): string[] {
-  const kept = connected([...new Set(tree)].filter((id) => Object.hasOwn(TREE, id) && !TREE[id]!.later))
+  const kept = connected([...new Set(tree)].filter((id) => Object.hasOwn(TREE, id)))
   while (treeCost(kept) > dna + 1e-6) kept.pop()
   return kept
 }

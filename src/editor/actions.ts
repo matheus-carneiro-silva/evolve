@@ -77,6 +77,9 @@ const IDEAL: Record<PartId, number> = {
   cauda: 180,
   nadadeira: 80,
   jato: 180,
+  espinho: 0,
+  placa: 90,
+  cilios: 30,
 }
 const EYE_SPOTS: Place[] = [
   { on: 'back', x: 0.5, y: 0.38 },

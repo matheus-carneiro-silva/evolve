@@ -12,23 +12,22 @@ describe('os nós', () => {
     const of = (kind: string) => nodes.filter((n) => n.kind === kind).length
     expect([nodes.length, of('pequeno'), of('notavel'), of('mutacao')]).toEqual([60, 44, 12, 4])
     expect(traits).toHaveLength(30)
-    expect(nodes.filter((n) => n.later).map((n) => n.id).sort()).toEqual(['m-C', 'm-D', 'm-mut', 'm-x2', 'n-D', 'n-mut2', 't-mut'])
   })
   test('ligações valem nos dois sentidos e só apontam para nós que existem', () => {
     for (const n of nodes)
       for (const l of n.links) if (l !== 'centro') expect(TREE[l]!.links, `${n.id}–${l}`).toContain(n.id)
   })
-  test('notáveis, mutações e os que esperam as lutas são pontas', () => {
-    for (const n of nodes) if (n.kind !== 'pequeno' || n.later) expect(n.links, n.id).toHaveLength(1)
+  test('notáveis e mutações são pontas', () => {
+    for (const n of nodes) if (n.kind !== 'pequeno') expect(n.links, n.id).toHaveLength(1)
   })
-  test('todo nó liberado é alcançável, e nenhum fica em cima do outro', () => {
-    for (const n of nodes) expect(pathTo([], n.id).at(-1), n.id).toBe(n.later ? undefined : n.id)
+  test('todo nó é alcançável, e nenhum fica em cima do outro', () => {
+    for (const n of nodes) expect(pathTo([], n.id).at(-1), n.id).toBe(n.id)
     for (const a of nodes) for (const b of nodes) if (a !== b) expect(dist(a.at, b.at), `${a.id} ${b.id}`).toBeGreaterThan(1)
   })
-  test('todo nó liberado faz alguma coisa e tem nome', () => {
+  test('todo nó faz alguma coisa e tem nome', () => {
     for (const n of nodes) {
       expect(n.name).not.toBe('')
-      expect(n.effects.length > 0, n.id).toBe(!n.later)
+      expect(n.effects.length > 0, n.id).toBe(true)
     }
   })
 })
@@ -47,7 +46,6 @@ describe('preço e caminho', () => {
     expect(pathTo([], 't-c2')).toEqual(['t-c1', 't-c2'])
     expect(pathTo(['t-c1'], 't-c2')).toEqual(['t-c2'])
     expect(pathTo(['t-c1'], 't-c1')).toEqual([])
-    expect(pathTo([], 'm-mut')).toEqual([])
     expect(pathTo([], 'nao-existe')).toEqual([])
   })
   test('quem depende de um nó', () => {
@@ -62,8 +60,8 @@ describe('preço e caminho', () => {
 })
 
 describe('árvore guardada', () => {
-  test('tira o que não existe, repete, está solto ou ainda não chegou', () => {
-    expect(cleanTree(['nao-existe', 't-a3', 't-c2', 't-c1', 't-c1', 'm-c1', 'm-x2'], 999)).toEqual(['t-c1', 'm-c1', 't-c2'])
+  test('tira o que não existe, repete ou está solto', () => {
+    expect(cleanTree(['nao-existe', 't-a3', 't-c2', 't-c1', 't-c1', 'm-c1'], 999)).toEqual(['t-c1', 'm-c1', 't-c2'])
   })
   test('sem DNA para tudo, corta até caber e continua ligada', () => {
     const kept = cleanTree(['t-c1', 't-c2', 't-a1'], 30)

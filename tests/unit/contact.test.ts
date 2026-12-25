@@ -42,7 +42,7 @@ test('encostar o corpo na presa só empurra os dois', () => {
 test('a boca do gigante mata o jogador', () => {
   const w = arena()
   put(w, 'bocarra', { x: -4.4, y: 0 }, 3.6, 0)
-  expect(run(w, 1 / 60)).toContainEqual({ type: 'playerDied' })
+  expect(run(w, 1 / 60)).toContainEqual({ type: 'playerDied', eaten: true })
   expect(w.player.alive).toBe(false)
 })
 

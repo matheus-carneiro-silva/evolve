@@ -11,6 +11,8 @@ import { step } from './core/step'
 import type { GameEvent, Intent, PlayerState, World } from './core/types'
 import { createWorld, setBuild } from './core/world'
 import { openEditor } from './editor/editor'
+import { createCloud } from './platform/cloud'
+import type { Conflict } from './platform/cloud'
 import { loadNative } from './platform/host'
 import { createInput } from './platform/input'
 import { createLifecycle } from './platform/lifecycle'
@@ -29,7 +31,7 @@ import { TEXT } from './ui/strings'
 
 type Screen = 'inicio' | 'carregando' | 'jogo' | 'pausa' | 'editor' | 'teste'
 
-const END_HINT = 'fim-etapa-1'
+const BOSS_HINT = 'rumo-ao-chefe'
 
 async function start() {
   const root = document.querySelector<HTMLElement>('#app')!
@@ -38,7 +40,14 @@ async function start() {
 
   const native = await loadNative()
   const kv = native?.storage ?? browserStorage
-  const store = createSaveStore(kv)
+  const local = createSaveStore(kv)
+  const cloudUrl = import.meta.env.MODE === 'test' ? location.origin : import.meta.env.VITE_CLOUD_URL
+  /** Jogos mudados em dois aparelhos, à espera da escolha na tela inicial. */
+  let conflicts: Conflict[] = []
+  const cloud = cloudUrl
+    ? createCloud({ kv, local, url: cloudUrl, fetch: (url, init) => fetch(url, init), now: Date.now, onConflict: (c) => (conflicts = [...conflicts, c]) })
+    : null
+  const store = cloud ?? local
   const settings = await loadSettings(kv)
   let renderer: GameRenderer
   try {
@@ -73,6 +82,8 @@ async function start() {
     resume,
     quit: () => void quit(),
     leaveUnsaved: () => void leave(),
+    cloud,
+    reload: () => void home(),
     bench: () => location.assign('?cena=fartura'),
     change(next) {
       renderer.setQuality(next.light ? 'leve' : 'bonito')
@@ -84,7 +95,7 @@ async function start() {
 
   function freshWorld(saved?: SaveV2): World {
     const player = saved?.player ?? newPlayer()
-    return createWorld(GOTA, player, Date.now() | 0, saved?.at.nest, saved?.cysts)
+    return createWorld(GOTA, player, Date.now() | 0, saved?.at.nest, saved?.cysts, saved?.bosses)
   }
 
   /** Um espaço que falha ao ler não esconde os outros, e nunca passa por vazio. */
@@ -104,6 +115,18 @@ async function start() {
     // Sem armazenamento nenhum, não há jogo guardado para proteger.
     if (blocked) slots = slots.map(({ slot }) => ({ slot, result: { status: 'vazio' } }))
     menus.home(slots, apkLink)
+    const [conflict] = conflicts
+    if (conflict) {
+      conflicts = conflicts.slice(1)
+      menus.conflict(
+        conflict,
+        // Deixou para depois: pergunta de novo na próxima vez que voltar ao início.
+        () => {
+          conflicts = [...conflicts, conflict]
+          menus.home(slots, apkLink)
+        },
+      )
+    }
     const broken = slots.find((s) => s.result.status === 'ilegivel')
     if (broken) hud.notice(TEXT.unreadable(broken.slot), 12)
     if (blocked) {
@@ -116,6 +139,7 @@ async function start() {
     // Toques repetidos enquanto carrega não abrem o jogo de novo.
     if (screen !== 'inicio') return
     screen = 'carregando'
+    cloud?.playing(slot)
     const loaded = fresh ? null : await store.load(slot).catch(() => null)
     if (!fresh && !loaded) return home()
     const saved = loaded && 'data' in loaded ? loaded.data : undefined
@@ -136,7 +160,7 @@ async function start() {
       savedAt: Date.now(),
       player: { ...world.state },
       cysts: takenCysts(world),
-      bosses: [],
+      bosses: world.bosses,
       hints: game.hints,
       visited: [world.map.id],
       at: { map: world.map.id, nest: world.lastNest },
@@ -221,32 +245,42 @@ async function start() {
   }
 
   async function quit() {
-    if (await save()) await leave()
+    if (await save()) {
+      void cloud?.flush()
+      await leave()
+    }
     else menus.quitFailed()
   }
 
   async function leave() {
     game = null
+    cloud?.playing(null)
     world = freshWorld()
     await home()
   }
 
   function onEvents(events: GameEvent[]) {
     renderer.react(events)
+    const beat = events.some((e) => e.type === 'bossDefeated')
+    if (beat) {
+      hud.notice(TEXT.beatBoss, 14)
+      void save()
+    }
     for (const e of events) {
       if (e.type === 'levelUp' || e.type === 'nest') void save()
       if (e.type === 'mated') evolve()
       if (e.type === 'itemFound') {
         void save()
-        hud.notice(TEXT.found(itemName(e.item)))
+        if (!beat) hud.notice(TEXT.found(itemName(e.item)))
       }
       if (e.type === 'bagFull') hud.notice(TEXT.bagFull)
-      if (e.type === 'playerDied') hud.eaten(true)
-      if (e.type === 'respawned') hud.eaten(false)
-      if (e.type === 'levelUp' && e.level === 5 && game && !game.hints.includes(END_HINT)) {
-        game.hints.push(END_HINT)
-        hud.notice(TEXT.endOfVersion, 12)
+      if (e.type === 'playerDied') hud.fallen(e.eaten)
+      if (e.type === 'respawned') hud.risen()
+      if (e.type === 'levelUp' && e.level === 5 && game && !game.hints.includes(BOSS_HINT)) {
+        game.hints.push(BOSS_HINT)
+        hud.notice(TEXT.toBoss, 10)
       }
+      if (e.type === 'won' && !hud.busy) hud.notice(TEXT.won(e.dna), 2.5)
     }
   }
 
@@ -287,6 +321,7 @@ async function start() {
     editor?.interrupt()
     endTest()
     pause()
+    void save().then(() => cloud?.flush())
   }
   createLifecycle({ pause: away, resume: () => {} })
 
@@ -316,6 +351,7 @@ async function start() {
       hud.fps(settings.showFps ? Math.round((frames * 1000) / (now - since)) : null)
       frames = 0
       since = now
+      void cloud?.tick()
     }
   }
 
@@ -323,6 +359,9 @@ async function start() {
     Object.assign(window, { __evolve: { world: () => world, screen: () => screen } })
   await home()
   frame()
+  void cloud?.open().then(() => {
+    if (screen === 'inicio' && menus.atHome()) void home()
+  })
 }
 
 void start()

@@ -13,6 +13,44 @@ export const BALANCE = {
   borderBand: 0.1,
   /** Crescimento total para chegar aos níveis 2, 3, 4 e 5. */
   levelThresholds: [50, 150, 310, 540],
+  /** Parte do crescimento de comer que vira DNA, e DNA de cada vitória. */
+  dnaShare: 0.5,
+  winDna: 10,
+  life: 100,
+  /** Segundos sem dano até a vida voltar, e quanto dela volta por segundo. */
+  healDelay: 5,
+  healShare: 0.08,
+  nestHealShare: 0.5,
+  /** Tempo entre golpes do mesmo atacante no mesmo alvo. */
+  strikeSeconds: 0.5,
+  recoilSeconds: 0.8,
+  /** Quanto o tamanho pesa no dano, no mínimo e no máximo. */
+  sizeDamage: [0.5, 2] as [number, number],
+  /** Nenhuma defesa segura mais do que isto. */
+  maxBlock: 0.7,
+  poisonSeconds: 3,
+  poisonDamage: 4,
+  photosynthesis: 2,
+  /** Distância até onde se fere com espinho, além do corpo encostado. */
+  spikeReach: 0.25,
+  meatPieces: [2, 5] as [number, number],
+  /** Chance de a criatura vencida soltar peça, e quanto cresce a cada vitória sem nada. */
+  dropChance: 0.15,
+  dropStreak: 0.1,
+  dropOdds: { comum: 0.65, mutante: 0.28, aberrante: 0.07 },
+  /** Rivais: parte da população, quantos no máximo e tamanho em relação ao jogador. */
+  rivalShare: 0.3,
+  maxRivals: 3,
+  /** Quantos rivais a mais cabem perto de cada tipo de fartura. */
+  crowdRivals: { algas: 1, carcaca: 3 },
+  rivalRatio: [0.85, 1.15] as [number, number],
+  rivalHunger: 0.6,
+  /** Abaixo desta parte da vida, foge. */
+  scaredShare: 0.35,
+  /** Correnteza no meio da faixa, como fração da velocidade do jogador. */
+  currentShare: 0.55,
+  boss: { aim: 1.2, puff: 0.8, charge: 1.1, tired: 3, block: 0.9, damage: 25, puffDamage: 8, speed: 2.1, size: 1.28, dna: 100, leave: 1.7 },
+  bossOdds: { comum: 0, mutante: 0, aberrante: 1 },
   engulfRatio: 0.55,
   /** O mesmo, para quem tritura. */
   crushRatio: 0.62,
@@ -49,10 +87,7 @@ export const BALANCE = {
   /** Efeito de cada unidade a mais de comprimento do corpo. */
   lengthSpeed: 0.15,
   lengthTurn: -0.3,
-  /** Duração e recarga do jato, em segundos. */
-  jetSeconds: 0.4,
-  jetRecharge: 4,
-  /** Quantas vezes a velocidade normal. */
+  /** Jato: quantas vezes a velocidade normal. */
   jetSpeed: 3,
   /** Esguicho: alcance, em raios, e meia abertura do jorro. */
   squirtReach: 2,

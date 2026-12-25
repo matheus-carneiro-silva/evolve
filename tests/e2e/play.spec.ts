@@ -186,10 +186,10 @@ test('dá para abrir o teste de desempenho pelas opções e voltar', async ({ pa
 
 test('botão do jato só aparece com a peça e não interrompe o nado', async ({ page }) => {
   await newGame(page)
-  const button = page.getByRole('button', { name: 'Usar o jato' })
+  const button = page.getByRole('button', { name: 'Usar: Jato' })
   await expect(button).toBeHidden()
   await page.evaluate(() => {
-    window.__evolve.world().stats.jet = { seconds: 0.4, recharge: 4 }
+    window.__evolve.world().stats.ability = { part: 'jato', seconds: 0.4, recharge: 4 }
   })
   await expect(button).toBeVisible()
   const box = (await button.boundingBox())!

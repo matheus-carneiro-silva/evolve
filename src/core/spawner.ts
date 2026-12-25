@@ -22,8 +22,9 @@ export function spawnTarget(world: World): number {
 export function makeNpc(world: World, species: SpeciesId, at: Vec2, radius: number, angle = 0): Npc {
   return {
     ...makeCreature(world.nextId++, species, at, radius, angle),
+    hp: SPECIES[species].life ?? BALANCE.life,
     species,
-    mind: { state: 'passear', since: world.tick, heading: angle, goal: null, hunger: 0.5, tiredUntil: 0 },
+    mind: { state: 'passear', since: world.tick, heading: angle, goal: null, hunger: 0.5, tiredUntil: 0, foe: null, foeUntil: 0, recoilUntil: 0, guard: null },
   }
 }
 
@@ -32,7 +33,7 @@ export function updateSpawns(world: World) {
   const view = viewRadius(world.state.level)
   const active = view * BALANCE.activeViews
   const { player } = world
-  world.npcs = world.npcs.filter((c) => dist(c.pos, player.pos) <= active)
+  world.npcs = world.npcs.filter((c) => c === world.boss?.body || dist(c.pos, player.pos) <= active)
   world.foods = world.foods.filter((f) => dist(f.pos, player.pos) <= active)
   spawnCreature(world, view)
   spawnFood(world, view)
@@ -74,18 +75,57 @@ function spawnCreature(world: World, view: number) {
     !world.npcs.some((c) => SPECIES[c.species].role === 'gigante')
   // O gigante tem lugar garantido, mesmo com a água cheia de presas. Onde ele não cabe, vem uma presa.
   if (giant && world.npcs.length < BALANCE.maxCreatures && place(world, view, 'bocarra', SPECIES.bocarra.radius[0])) return
-  if (world.npcs.length < spawnTarget(world)) place(world, view, ...pickPrey(world))
+  if (spawnGuard(world, view)) return
+  if (world.npcs.length - (world.boss ? 1 : 0) >= spawnTarget(world)) return
+  const rival = wantsRival(world) && place(world, view, ...pickRival(world))
+  if (!rival) place(world, view, ...pickPrey(world))
+}
+
+const isRival = (c: Npc) => SPECIES[c.species].role === 'rival'
+
+/** Rivais são poucos na água aberta e mais comuns perto de uma fartura, sobretudo de carne. */
+function wantsRival(world: World): boolean {
+  if (inCalm(world, world.player.pos)) return false
+  const crowd = world.map.abundances.reduce((sum, a) => sum + BALANCE.crowdRivals[a.kind] * presence(world, a), 0)
+  const free = world.npcs.filter((c) => isRival(c) && !c.mind.guard).length
+  return free < BALANCE.maxRivals + Math.floor(crowd) && nextFloat(world.rng) < BALANCE.rivalShare
+}
+
+function pickRival(world: World): readonly [SpeciesId, number] {
+  const kinds = Object.values(SPECIES).filter((s) => s.role === 'rival')
+  const species = kinds[Math.floor(nextFloat(world.rng) * kinds.length)]!
+  return [species.id, between(world.rng, ...BALANCE.rivalRatio) * world.player.radius]
+}
+
+/** Quem protege um cisto fechado aparece junto dele, sem ninguém ver. */
+function spawnGuard(world: World, view: number): boolean {
+  const { player, map, cysts, npcs } = world
+  if (npcs.length >= BALANCE.maxCreatures) return false
+  for (const [i, { id, at, radius, guard }] of map.cysts.entries()) {
+    const d = dist(at, player.pos)
+    if (!guard || cysts[i]!.open || d < view * 1.1 || d > view * BALANCE.spawnViews || npcs.some((c) => c.mind.guard === id)) continue
+    const npc = makeNpc(world, guard, at, player.radius * 1.1)
+    npc.pos.x += radius + npc.radius * 1.5
+    npc.prev = { ...npc.pos }
+    npc.mind.guard = id
+    npcs.push(npc)
+    return true
+  }
+  return false
 }
 
 /** Põe a criatura fora da tela, se o lugar sorteado servir. */
 function place(world: World, view: number, species: SpeciesId, radius: number): boolean {
-  const giant = SPECIES[species].role === 'gigante'
+  const { role } = SPECIES[species]
+  const giant = role === 'gigante'
   const hidden = view * 1.05 + radius * 1.3
   const at =
     (giant ? null : crowdPoint(world, hidden)) ??
     ringPoint(world, hidden, Math.max(view * BALANCE.spawnViews, view + radius * 3))
   if (!at || !isOpenWater(world, at, radius * 1.3)) return false
-  if (giant && (inCalm(world, at, radius) || world.map.nests.some((n) => dist(n.at, at) < n.radius + radius * 2))) return false
+  const { boss } = world.map
+  if (role !== 'presa' && (inCalm(world, at, radius) || (boss && world.boss && dist(boss.at, at) < boss.radius + radius))) return false
+  if (giant && (world.map.nests.some((n) => dist(n.at, at) < n.radius + radius * 2))) return false
   world.npcs.push(makeNpc(world, species, at, radius, between(world.rng, -Math.PI, Math.PI)))
   return true
 }

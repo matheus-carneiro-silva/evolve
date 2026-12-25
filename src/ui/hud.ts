@@ -1,7 +1,9 @@
 import { BALANCE } from '../content/balance'
+import { PARTS } from '../content/parts'
 import { STEPS_PER_SECOND } from '../core/clock'
 import { canCall } from '../core/mate'
 import { dnaLeft } from '../core/tree'
+import { dist } from '../core/vec'
 import type { World } from '../core/types'
 import { h } from './dom'
 import { createJoystick } from './joystick'
@@ -22,19 +24,24 @@ export function createHud(root: HTMLElement, on: { pause(): void; ability(): voi
   const level = h('strong')
   const bar = h('i')
   const dna = h('span')
+  const life = h('i')
+  const lifeBar = h('div', { className: 'bar life', role: 'meter', ariaLabel: TEXT.life }, life)
+  /** Aponta para o chefe quando falta só ele. */
+  const guide = h('div', { className: 'guide', role: 'img', ariaLabel: TEXT.guide, hidden: true }, '➤')
   const fps = h('span', { className: 'fps', hidden: true })
   const pause = h('button', { type: 'button', className: 'pause', ariaLabel: TEXT.pause, onclick: on.pause })
   const mate = h('button', { type: 'button', className: 'mate', ariaLabel: TEXT.mate })
   instant(mate, on.mate)
   const joystick = createJoystick()
   const endTest = h('button', { type: 'button', hidden: true, onclick: on.endTest }, TEXT.backToEditor)
-  const ability = h('button', { type: 'button', className: 'ability', ariaLabel: TEXT.useJet, hidden: true })
+  const ability = h('button', { type: 'button', className: 'ability', hidden: true })
   instant(ability, on.ability)
   const veil = h('div', { className: 'veil' }, TEXT.eaten)
   const hud = h(
     'div',
     { className: 'hud', hidden: true },
-    h('div', { className: 'stats' }, level, h('div', { className: 'bar' }, bar), dna, fps),
+    h('div', { className: 'stats' }, level, h('div', { className: 'bar' }, bar), dna, fps, lifeBar),
+    guide,
     pause,
     endTest,
     h('div', { className: 'actions' }, mate, ability),
@@ -67,21 +74,34 @@ export function createHud(root: HTMLElement, on: { pause(): void; ability(): voi
       const from = steps[state.level - 1] ?? 0
       const to = steps[state.level]
       const done = to === undefined ? 1 : Math.max(0, (state.growth - from) / (to - from))
-      ability.hidden = !stats.jet
-      if (stats.jet) {
-        const left = Math.max(0, (readyAt - tick) / (stats.jet.recharge * STEPS_PER_SECOND))
+      ability.hidden = !stats.ability
+      if (stats.ability) {
+        ability.ariaLabel = TEXT.useAbility(PARTS[stats.ability.part].name)
+        const left = Math.max(0, (readyAt - tick) / (stats.ability.recharge * STEPS_PER_SECOND))
         ability.style.setProperty('--ready', `${Math.round((1 - left) * 100)}%`)
         ability.classList.toggle('waiting', left > 0)
       }
       set(level, to === undefined ? TEXT.topLevel(state.level) : TEXT.level(state.level))
       set(dna, `${TEXT.dna} ${Math.floor(dnaLeft(state))}`)
+      const { player, boss, map } = world
+      const share = Math.max(0, player.alive ? player.hp / stats.life : 0)
+      life.style.width = `${Math.round(share * 100)}%`
+      lifeBar.classList.toggle('low', share < 0.35)
+      lifeBar.setAttribute('aria-valuenow', String(Math.round(share * 100)))
+      const far = boss && map.boss && state.level === 5 && dist(map.boss.at, player.pos) > player.radius * 11
+      guide.hidden = !far
+      if (far) guide.style.setProperty('--turn', `${Math.atan2(player.pos.y - map.boss!.at.y, map.boss!.at.x - player.pos.x)}rad`)
       bar.style.width = `${Math.round(done * 100)}%`
     },
     fps(value: number | null) {
       fps.hidden = value === null
       if (value !== null) set(fps, TEXT.fps(value))
     },
-    eaten: (on: boolean) => void veil.classList.toggle('on', on),
+    fallen(eaten: boolean) {
+      veil.textContent = eaten ? TEXT.eaten : TEXT.beaten
+      veil.classList.add('on')
+    },
+    risen: () => void veil.classList.remove('on'),
     /** Há um aviso na tela. */
     get busy() {
       return notice.classList.contains('on')

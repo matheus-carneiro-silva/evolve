@@ -7,14 +7,15 @@ import { angleDelta, dist } from './vec'
 /** Dispara a habilidade, se houver e estiver pronta. Devolve se o jato está empurrando neste passo. */
 export function useAbility(world: World, pressed: boolean, events: GameEvent[]): boolean {
   const { player, stats, tick, ability } = world
-  if (!stats.jet) return false
+  const power = stats.ability
+  if (!power) return false
   if (pressed && tick >= ability.readyAt) {
-    ability.readyAt = tick + Math.round(stats.jet.recharge * STEPS_PER_SECOND)
-    ability.until = tick + Math.round(stats.jet.seconds * STEPS_PER_SECOND)
+    ability.readyAt = tick + Math.round(power.recharge * STEPS_PER_SECOND)
+    ability.until = tick + Math.round(power.seconds * STEPS_PER_SECOND)
     const speed = baseSpeed(player.radius) * stats.speed * BALANCE.jetSpeed
     player.vel = { x: Math.cos(player.angle) * speed, y: Math.sin(player.angle) * speed }
     if (stats.rules.has('esguicho')) squirt(world, speed)
-    events.push({ type: 'abilityUsed', part: 'jato' })
+    events.push({ type: 'abilityUsed', part: power.part })
   }
   return tick < ability.until
 }

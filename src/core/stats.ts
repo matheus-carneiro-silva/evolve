@@ -13,6 +13,7 @@ import type {
   PlacedPart,
   PlayerState,
   RuleId,
+  Sector,
   SpeciesId,
   StatId,
   Stats,
@@ -26,6 +27,9 @@ export type Build = Pick<PlayerState, 'body' | 'items' | 'tree'>
 /** Peças de nado rendem inteiras atrás e metade dos lados e na frente. */
 const placement = (p: PlacedPart, free: boolean) =>
   !free && PARTS[p.part].bestBehind && p.at.on === 'edge' && Math.cos(p.at.angle) > -0.5 ? 0.5 : 1
+
+/** Os ângulos da peça e do espelho dela. */
+const sides = (p: PlacedPart, angle: number) => (isPaired(p) ? [angle, -angle] : [angle])
 
 /** Bônus do item usado nesta peça. Um bônus que deixou de existir não faz nada. */
 function bonusesOf(p: PlacedPart, items: Item[]) {
@@ -60,26 +64,41 @@ export function deriveStats({ body, items, tree }: Build): Stats {
   }
   const mouths: Mouth[] = []
   const rules = new Set<RuleId>(passives.rules.flatMap((r) => (r.part ? [] : [r.rule])))
-  let jet: Stats['jet'] = null
+  let ability: Stats['ability'] = null
+  let lure = rules.has('quimiotaxia') ? BALANCE.chemotaxisReach : 0
+  let venom = rules.has('toxinas')
+  const spikes: Sector[] = []
+  const guards: Sector[] = []
   for (const p of body.parts) {
     const def = PARTS[p.part]
     const bonus = bonusesOf(p, items)
     for (const rule of bonus.rules) rules.add(rule)
     for (const stat of ['velocidade', 'giro', 'visao'] as const) sum[stat] += bonus.of(stat)
     for (const e of def.effects) sum[e.stat] += e.percent * p.scale * placement(p, rules.has('cauda-livre')) * (1 + passives.of(e.stat, p.part))
-    if (p.part === 'jato')
-      jet = {
-        seconds: BALANCE.jetSeconds * p.scale * (1 + bonus.of('duracaoJato') + passives.of('duracaoJato')),
-        recharge: BALANCE.jetRecharge * (1 + bonus.of('recargaJato') + passives.of('recargaJato')),
-      }
-    if (!def.eats || p.at.on !== 'edge') continue
     const more = (stat: StatId) => 1 + bonus.of(stat) + passives.of(stat) + passives.of(stat, p.part)
+    if (def.power && !(p.part === 'jato' && rules.has('casca-viva')))
+      ability = {
+        part: p.part,
+        seconds: def.power.seconds * p.scale * more('duracaoJato'),
+        recharge: def.power.recharge * more('recargaJato') * (rules.has('frenetico') ? 0.5 : 1),
+      }
+    if (def.lure) lure = Math.max(lure, def.lure * p.scale * more('alcance'))
+    if (bonus.rules.includes('venenoso')) venom = true
+    if (def.guard) {
+      const strength = p.scale * more('defesa') * (rules.has('casca-viva') ? 2 : 1)
+      if (p.at.on === 'back') guards.push({ angle: 0, half: Math.PI, value: (def.guard.back ?? 0) * strength })
+      else for (const angle of sides(p, p.at.angle)) guards.push({ angle, half: def.guard.half, value: def.guard.block * strength })
+    }
+    if (p.at.on !== 'edge') continue
+    if (def.spike) for (const angle of sides(p, p.at.angle)) spikes.push({ angle, half: def.spike.half, value: def.spike.damage * p.scale * more('dano') })
+    if (!def.eats) continue
     const gain = more('rendimento')
     const pulls = bonus.rules.includes('sifao') || passives.rules.some((r) => r.rule === 'sifao' && r.part === p.part)
-    for (const side of isPaired(p) ? [1, -1] : [1])
+    for (const angle of sides(p, p.at.angle))
       mouths.push({
-        at: edgePoint(body, p.at.angle * side),
-        eats: { alga: def.eats.alga * gain, carne: def.eats.carne * gain },
+        at: edgePoint(body, angle),
+        eats: { alga: def.eats.alga * gain, carne: rules.has('fotossintese') ? 0 : def.eats.carne * gain },
+        bite: (def.bite ?? 0) * more('dano'),
         reach: BALANCE.mouthReach * p.scale * more('alcance'),
         pulls,
       })
@@ -93,7 +112,12 @@ export function deriveStats({ body, items, tree }: Build): Stats {
     engulf: rules.has('triturar') ? BALANCE.crushRatio : BALANCE.engulfRatio,
     mouths,
     rules,
-    jet,
+    ability,
+    life: BALANCE.life * (1 + passives.of('vida')),
+    spikes,
+    guards,
+    venom,
+    lure,
   }
 }
 
@@ -103,6 +127,8 @@ const SPECIES_STATS = Object.fromEntries(
 
 export const statsOf = (world: World, c: Creature): Stats =>
   c.species === 'player' ? world.stats : SPECIES_STATS[c.species]
+
+export const bodyOf = (world: World, c: Creature) => (c.species === 'player' ? world.state.body : SPECIES[c.species].body)
 
 /** Onde uma boca está no mundo. */
 export function mouthPoint(c: Creature, mouth: Mouth): Vec2 {

@@ -41,8 +41,8 @@ export function editorCamera(area: Area) {
   }
 }
 
-const MOOD = { mood: 3, look: 2 }
-const CALM = { mood: [0, 0, 0.1], look: [1, 0] }
+const MOOD = { mood: 4, look: 2 }
+const CALM = { mood: [0, 0, 0.1, 0], look: [1, 0] }
 
 /** A criatura parada no meio da água, para montar. */
 export function createEditorStage(quality: QualitySettings) {

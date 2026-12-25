@@ -33,12 +33,12 @@ for (const [width, height] of [[390, 780], [780, 390], [360, 640]] as const)
     await page.setViewportSize({ width, height })
     await newGame(page)
     await page.evaluate(() => {
-      window.__evolve.world().stats.jet = { seconds: 0.4, recharge: 4 }
+      window.__evolve.world().stats.ability = { part: 'jato', seconds: 0.4, recharge: 4 }
       const n = document.querySelector('.notice')!
       n.textContent = 'Você tem uma peça guardada. Toque no coração para chamar um par e evoluir.'
       n.classList.add('on')
     })
-    await page.getByRole('button', { name: 'Usar o jato' }).waitFor()
+    await page.getByRole('button', { name: 'Usar: Jato' }).waitFor()
     await page.waitForTimeout(400)
     const boxes = await page.evaluate(() => {
       const box = (q: string, grow = 0) => {

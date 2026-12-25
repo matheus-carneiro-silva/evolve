@@ -3,7 +3,7 @@ import { DT, STEPS_PER_SECOND } from './clock'
 import { gain } from './feeding'
 import { mouthPoint, statsOf } from './stats'
 import { viewRadius } from './growth'
-import type { AbundanceDef, AbundanceState, Creature, GameEvent, Npc, Vec2, World } from './types'
+import type { AbundanceDef, AbundanceState, Creature, GameEvent, Npc, Vec2, World, SpeciesDef } from './types'
 import { clamp, dist } from './vec'
 
 /** Lado da grade do bloco, em casas, e metade do tamanho dela, em raios do bloco. */
@@ -70,10 +70,13 @@ export function presence(world: World, spot: AbundanceDef): number {
   return clamp((2.2 * view - gap) / (1.2 * view), 0, 1)
 }
 
-/** Fartura cheia mais próxima cujo cheiro chega até aqui. */
-export const scentOf = (world: World, from: Vec2): AbundanceDef | undefined =>
+/** O que cada tipo de bloco dá de comer. */
+export const FOOD_OF = { algas: 'alga', carcaca: 'carne' } as const
+
+/** Fartura cheia mais próxima cujo cheiro chega até aqui. Carcaça não atrai quem come algas. */
+export const scentOf = (world: World, from: Vec2, diet: SpeciesDef['diet']): AbundanceDef | undefined =>
   world.map.abundances
-    .filter((a) => isFull(world, a) && dist(a.at, from) <= a.radius * BALANCE.abundanceScent)
+    .filter((a) => isFull(world, a) && (diet === 'carne' || a.kind === 'algas') && dist(a.at, from) <= a.radius * BALANCE.abundanceScent)
     .sort((a, b) => dist(a.at, from) - dist(b.at, from))[0]
 
 export function updateAbundance(world: World) {
@@ -126,18 +129,19 @@ export function biteBlocks(world: World, events: GameEvent[]) {
   const { player, npcs } = world
   for (const spot of world.map.abundances) {
     if (!isFull(world, spot)) continue
+    const food = FOOD_OF[spot.kind]
     for (const c of [player, ...npcs]) {
       const npc = c === player ? null : (c as Npc)
       if (!c.alive || world.tick < c.chewUntil || (npc && npc.mind.hunger < 0.3)) continue
       const mouth = statsOf(world, c).mouths.find(
-        (m) => m.eats.alga > 0 && gapToBlock(world, spot, mouthPoint(c, m)) <= c.radius * m.reach,
+        (m) => m.eats[food] > 0 && gapToBlock(world, spot, mouthPoint(c, m)) <= c.radius * m.reach,
       )
       if (!mouth) continue
       // Mordida menor que a grade não deixaria marca.
       carve(world, spot, mouthPoint(c, mouth), Math.max(c.radius * BALANCE.biteSize, cellSize(spot) * 1.3))
       c.chewUntil = world.tick + BALANCE.biteSeconds * STEPS_PER_SECOND
       if (npc) npc.mind.hunger = 0
-      else gain(world, 'alga', c.radius, mouth, events)
+      else gain(world, food, c.radius, mouth, events)
     }
   }
 }

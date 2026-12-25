@@ -74,7 +74,8 @@ test('bônus de número somam ao da peça', () => {
   expect(wearing(item('nadadeira', ['veloz', 0.05])).stats.speed).toBeCloseTo(1.2)
   expect(wearing(item('mandibula', ['voraz', 0.2])).stats.eats.carne).toBeCloseTo(1.2)
   expect(wearing(item('tromba', ['comprida', 0.4])).stats.mouths[0]!.reach).toBeCloseTo(0.42)
-  expect(wearing(item('jato', ['longo', 0.25], ['ligeiro', -0.2])).stats.jet).toEqual({
+  expect(wearing(item('jato', ['longo', 0.25], ['ligeiro', -0.2])).stats.ability).toEqual({
+    part: 'jato',
     seconds: expect.closeTo(0.5), recharge: expect.closeTo(3.2),
   })
   expect(wearing(item('nadadeira', ['sumiu', 9])).stats.turn).toBeCloseTo(1.25)

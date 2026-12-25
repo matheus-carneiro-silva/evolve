@@ -228,7 +228,7 @@ Raio do jogador: `0,5 × 1,4^(nível − 1)`. Níveis 1 a 5 na Gota, 6 a 10 na P
 - **Velocidade:** `5 × (raio / 0,5)^0,7`. A das outras criaturas é uma fração da velocidade base do jogador naquele nível (presas 0,7; gigante 0,8), para um gigante assustar sem ser impossível de fugir.
 - **Comida pequena:** rende `raio da comida ÷ (0,15 × seu raio)`, entre 5% e 100%.
 - **Crescimento para subir:** 50, 100, 160 e 230 pontos na Gota, o que dá cerca de 12 min a um robô; os da Poça serão calibrados do mesmo jeito. Alga rende 1, pedaço de carne rende 3.
-- **DNA:** comer dá 25% do crescimento em DNA; criatura vencida em luta dá 10 na Gota e 12 na Poça; Bolhão 100, Sugador 200. A vitória dá DNA mesmo a quem não come carne. Até a etapa 4, sem lutas, comer dá 100%.
+- **DNA:** comer dá 50% do crescimento em DNA; criatura vencida em luta dá 10 na Gota e 12 na Poça; Bolhão 100, Sugador 200. A vitória dá DNA mesmo a quem não come carne.
 - **Conta de referência:** perto de 430 de DNA ao sair da Gota, ou 14 passivas simples; perto de 1.550 ao fim da Poça, ou 27 passivas com 5 notáveis e uma mutação.
 - **Câmera:** altura proporcional ao raio, com transição de 1,5 s ao subir. O mundo encolhe na tela e o jogador mantém o mesmo tamanho aparente. Mostra a mesma área em pé e deitado, para nenhuma orientação ter vantagem.
 - **Névoa:** o alcance da visão é 70% da área mostrada, mais os olhos. É calculada no shader pela distância até o jogador.

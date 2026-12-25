@@ -1,8 +1,10 @@
 import { readFileSync } from 'node:fs'
 import { beforeEach, describe, expect, test } from 'vitest'
+import { GOTA } from '../../src/content/maps/gota'
 import { STARTER_BODY } from '../../src/core/body'
 import { newPlayer } from '../../src/core/items'
 import type { Item, PlacedPart } from '../../src/core/types'
+import { createWorld } from '../../src/core/world'
 import { migrate } from '../../src/platform/migrate'
 import type { SaveV2 } from '../../src/platform/migrate'
 import { createSaveStore, SaveError } from '../../src/platform/save'
@@ -206,4 +208,14 @@ test('árvore com nós estranhos abre com o que vale, sem perder DNA', () => {
   const save = sample(300, 3)
   const opened = migrate({ ...save, player: { ...save.player, dnaEarned: 300, tree: ['nao-existe', 't-c1', 't-a3', 'm-x2'] } })
   expect(opened.player).toMatchObject({ tree: ['t-c1'], dnaEarned: 300, growth: 300 })
+})
+
+test('jogo da etapa 3 abre com tudo, e as bolhas e o chefe novos esperam por ele', () => {
+  const old = { ...sample(600, 5), cysts: ['estreito', 'fartura-1'] }
+  const now = migrate(JSON.parse(JSON.stringify({ ...old, player: { ...old.player, dnaEarned: 600 } })))
+  expect(now.player).toMatchObject({ dnaEarned: 600, level: 5, growth: 600 })
+  const w = createWorld(GOTA, now.player, 1, now.at.nest, now.cysts, now.bosses)
+  expect(w.boss?.id).toBe('bolhao')
+  expect(w.cysts.filter((c) => c.open).map((c) => c.id)).toEqual(['estreito', 'fartura-1'])
+  expect(createWorld(GOTA, now.player, 1, 'n1', [], ['bolhao']).boss).toBeNull()
 })

@@ -35,7 +35,7 @@ base64 -i evolve.jks -o chave.txt          # Mac
 
 1. Crie uma conta gratuita em <https://dash.cloudflare.com>.
 2. Em **Workers & Pages**, copie o **Account ID**. Na primeira vez, escolha também o seu endereço `workers.dev`.
-3. Em **My Profile → API Tokens**, crie um token com o modelo **Edit Cloudflare Workers**, só para a sua conta.
+3. Em **My Profile → API Tokens**, crie um token com o modelo **Edit Cloudflare Workers**, só para a sua conta. Para a cópia na nuvem, acrescente a permissão **Account → D1 → Edit**.
 
 ## Cadastrar os segredos
 
@@ -53,3 +53,13 @@ No repositório: **Settings → Secrets and variables → Actions → New reposi
 Apague o `chave.txt`. Nunca mande esses valores por mensagem nem os coloque no repositório.
 
 O link do jogo aparece no fim da execução **Site**, em **Actions**. Sem os segredos da Cloudflare, nada é publicado. Sem a chave, o site sai sem o botão do app.
+
+## Ligar a cópia na nuvem (opcional)
+
+Sem isto o jogo funciona igual, só que cada aparelho guarda o seu progresso.
+
+1. Publique uma vez e copie o endereço do jogo, como `https://evolve.seu-nome.workers.dev`.
+2. No repositório: **Settings → Secrets and variables → Actions → Variables → New repository variable**. Nome `EVOLVE_URL`, valor o endereço, sem barra no fim.
+3. Rode **Site** de novo, em **Actions**. O banco é criado sozinho, e aparece **Opções → Cópia na nuvem** no site e no app.
+
+O servidor guarda só um resumo do código (hash), nunca o código. Cada código vê apenas os próprios jogos.

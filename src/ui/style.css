@@ -97,6 +97,29 @@ button.quiet {
   background: var(--sun);
   transition: width 0.25s;
 }
+.bar.life i {
+  background: #7fd65c;
+}
+.bar.life.low i {
+  background: #ff6257;
+}
+.guide {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  margin: -22px;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  font-size: 30px;
+  color: var(--sun);
+  text-shadow: 0 0 6px #04343a;
+  transform: rotate(var(--turn)) translateX(36vmin);
+}
+.guide[hidden] {
+  display: none;
+}
 .fps {
   font-variant-numeric: tabular-nums;
 }
@@ -232,7 +255,7 @@ button.quiet {
 }
 .ed-meters {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(7, 1fr);
   gap: 8px;
   padding: 8px 12px 0;
   font-size: 13px;
@@ -464,12 +487,6 @@ button.quiet {
 .tree-world .own path {
   fill: var(--hue);
   stroke: var(--foam);
-}
-.tree-world .later {
-  opacity: 0.55;
-}
-.tree-world .later path {
-  stroke-dasharray: 0.1 0.1;
 }
 .tree-world .path path {
   stroke: var(--sun);
@@ -725,6 +742,23 @@ button.quiet {
   min-height: 44px;
   color: var(--foam);
   font-weight: 700;
+}
+.code {
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-align: center;
+  user-select: text;
+}
+input.code {
+  width: 100%;
+  min-height: 48px;
+  border: 0;
+  border-radius: 14px;
+  color: #04343a;
+  background: var(--foam);
+  font-family: inherit;
+  text-transform: uppercase;
 }
 .small {
   font-size: 15px;

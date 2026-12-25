@@ -9,4 +9,6 @@ export const TANQUE: MapDef = {
   cysts: [],
   calm: { at: { x: 0, y: 0 }, radius: 80 },
   abundances: [],
+  currents: [],
+  boss: null,
 }

@@ -1,3 +1,4 @@
+import { SPECIES } from '../../src/content/species'
 import { GOTA } from '../../src/content/maps/gota'
 import type { Intent, World } from '../../src/core/types'
 import { expect, test } from 'vitest'
@@ -42,7 +43,7 @@ test('o gigante só aparece depois de 40 s, e é um só', () => {
 test.each([1, 2, 3, 4, 5])('no nível %i as presas novas cabem na boca do jogador', (level) => {
   const w = newWorld({ level })
   run(w, 5)
-  const prey = w.npcs.filter((c) => c.species !== 'bocarra')
+  const prey = w.npcs.filter((c) => SPECIES[c.species].role === 'presa')
   expect(prey.length).toBeGreaterThan(4)
   for (const c of prey) expect(canEngulf(w.player.radius, c.radius)).toBe(true)
 })
@@ -95,4 +96,39 @@ test.each([1, 2, 3])('na área calma, no nível %i, as presas continuam aparecen
     run(w, 10, around)
     expect(w.npcs.filter((c) => c.species !== 'bocarra').length).toBeGreaterThanOrEqual(5)
   }
+})
+
+const rivals = (w: World) => w.npcs.filter((c) => c.species === 'espeto' || c.species === 'mordisco')
+test('fora da área calma aparecem rivais do tamanho do jogador, poucos; dentro, nenhum', () => {
+  const out = newWorld({ level: 3, growth: 160 })
+  const sizes: number[] = []
+  for (let i = 0; i < 60; i++) {
+    run(out, 1, { dir: { x: Math.cos(i / 9), y: Math.sin(i / 9) }, ability: false })
+    out.player.hp = 100
+    expect(rivals(out).length).toBeLessThanOrEqual(3)
+    sizes.push(...rivals(out).map((c) => c.radius / out.player.radius))
+  }
+  expect(sizes.length).toBeGreaterThan(40)
+  expect(Math.min(...sizes)).toBeGreaterThan(0.84)
+  expect(Math.max(...sizes)).toBeLessThan(1.16)
+  const calm = newWorld({}, GOTA)
+  for (let i = 0; i < 30; i++) {
+    run(calm, 1)
+    for (const c of rivals(calm)) expect(dist(c.pos, GOTA.calm!.at)).toBeGreaterThanOrEqual(GOTA.calm!.radius)
+  }
+})
+
+test('cisto com guardião: ele nasce ali, fica perto e ataca quem chega', () => {
+  const guarded = { id: 'g', at: { x: 0, y: 0 }, radius: 1.4, part: 'jato' as const, guard: 'mordisco' as const }
+  const w = newWorld({ level: 2 }, { ...GOTA, abundances: [], rocks: [], calm: null, boss: null, currents: [], cysts: [guarded] })
+  w.player.pos = { x: 20, y: 0 }
+  w.tick = 1
+  run(w, 5)
+  const guard = w.npcs.filter((c) => c.mind.guard === 'g')
+  expect(guard).toHaveLength(1)
+  run(w, 10)
+  expect(dist(guard[0]!.pos, guarded.at)).toBeLessThan(9)
+  w.protectedUntil = 0
+  run(w, 3, (s) => ({ dir: { x: s.player.pos.x > 4 ? -1 : 0, y: 0 }, ability: false }))
+  expect(guard[0]!.mind.state).toBe('lutar')
 })

@@ -28,7 +28,7 @@ export function updateCysts(world: World, events: GameEvent[]) {
       events.push({ type: 'cystHit', cyst: def.id })
       if (state.hits >= BALANCE.cystHits) {
         state.open = true
-        world.pickups.push({ item: rollItem(world.rng, def.part, BALANCE.cystOdds, 0), pos: { ...def.at }, cyst: def.id })
+        world.pickups.push({ item: cystItem(world, def), pos: { ...def.at }, cyst: def.id })
         events.push({ type: 'cystOpened', cyst: def.id })
         continue
       }
@@ -37,6 +37,9 @@ export function updateCysts(world: World, events: GameEvent[]) {
   }
   collect(world, events)
 }
+
+const cystItem = ({ rng }: World, { part, fixed }: CystDef) =>
+  fixed ? { ...rollItem(rng, part, { comum: 1, mutante: 0, aberrante: 0 }, 0), keep: true } : rollItem(rng, part, BALANCE.cystOdds, 0)
 
 function strikes({ player, stats }: World, { at, radius }: CystDef): boolean {
   if (stats.mouths.some((m) => dist(mouthPoint(player, m), at) <= radius + player.radius * m.reach)) return true

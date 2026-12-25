@@ -27,7 +27,6 @@ const SHAPE: Record<string, { at: [number, number]; links: string[] }> = {
 const TRAIT_NODES = ['c1', 'c2', 'a1', 'a3', 'b1', 'b3', 'd1', 'd3', 'e1', 'e2']
 
 type Filling = [name: string, ...effects: TreeEffect[]]
-/** Sem efeito: depende de vida ou dano, e chega com as lutas. */
 const REGIONS: { id: string; trait: Trait; angle: number; next: string; nodes: Record<string, Filling> }[] = [
   {
     id: 'm',
@@ -39,12 +38,12 @@ const REGIONS: { id: string; trait: Trait; angle: number; next: string; nodes: R
       b2: ['Boa digestão', { stat: 'rendimento', percent: 0.06 }],
       d2: ['Corpo firme', { stat: 'velocidade', percent: 0.03 }],
       x1: ['Digestão forte', { stat: 'rendimento', percent: 0.06 }],
-      x2: ['Pele grossa'],
+      x2: ['Pele grossa', { stat: 'vida', percent: 0.1 }],
       A: ['Mordida larga', { stat: 'alcance', percent: 0.4, part: 'mandibula' }],
       B: ['Goela', { rule: 'triturar' }],
-      C: ['Farpas'],
-      D: ['Couraça'],
-      mut: ['Casca viva'],
+      C: ['Farpas', { stat: 'dano', percent: 0.4, part: 'espinho' }],
+      D: ['Couraça', { stat: 'defesa', percent: 0.4, part: 'placa' }],
+      mut: ['Casca viva', { rule: 'casca-viva' }],
     },
   },
   {
@@ -62,7 +61,7 @@ const REGIONS: { id: string; trait: Trait; angle: number; next: string; nodes: R
       B: ['Jato faminto', { rule: 'jato-faminto' }],
       C: ['Cauda livre', { rule: 'cauda-livre' }],
       D: ['Deslize', { rule: 'planar' }],
-      mut: ['Nado frenético'],
+      mut: ['Nado frenético', { rule: 'frenetico' }, { stat: 'vida', percent: -0.3 }],
     },
   },
   {
@@ -78,9 +77,9 @@ const REGIONS: { id: string; trait: Trait; angle: number; next: string; nodes: R
       A: ['Olhar aguçado', { stat: 'visao', percent: 0.5, part: 'olho' }],
       B: ['Sucção', { rule: 'sifao', part: 'tromba' }],
       C: ['Digestão fina', { stat: 'rendimento', percent: 0.25, part: 'tromba' }],
-      D: ['Toxinas'],
+      D: ['Toxinas', { rule: 'toxinas' }],
       mut: ['Quimiotaxia', { rule: 'quimiotaxia' }, { stat: 'velocidade', percent: -0.15 }],
-      mut2: ['Fotossíntese'],
+      mut2: ['Fotossíntese', { rule: 'fotossintese' }],
     },
   },
 ]
@@ -107,7 +106,6 @@ function grow(): Record<string, TreeNode> {
         at: turned(at, angle),
         links: links.map((l) => (l === 'centro' ? l : `${r}-${l}`)),
         effects,
-        ...(effects.length ? {} : { later: true as const }),
       }
     }
   // As pontas de duas regiões vizinhas se encontram.

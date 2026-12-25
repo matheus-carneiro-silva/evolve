@@ -1,0 +1,67 @@
+import { expect, test } from '@playwright/test'
+import type { BrowserContext, Page } from '@playwright/test'
+import worker from '../../server/worker'
+import { memoryD1 } from '../helpers/d1'
+import { growTo, newGame } from './helpers'
+
+/** O servidor de verdade, com banco em memória, no lugar da internet. */
+async function connect(context: BrowserContext, env: Parameters<typeof worker.fetch>[1]) {
+  await context.route('**/v1/**', async (route) => {
+    const r = route.request()
+    const res = await worker.fetch(new Request(r.url(), { method: r.method(), headers: r.headers(), body: r.postData() }), env)
+    await route.fulfill({ status: res.status, headers: Object.fromEntries(res.headers), body: await res.text() })
+  })
+}
+const cloud = async (page: Page) => {
+  await page.getByRole('button', { name: 'Opções' }).click()
+  await page.getByRole('button', { name: 'Cópia na nuvem' }).click()
+}
+
+test('criar o código num aparelho, continuar em outro e escolher quando os dois mudam', async ({ browser }) => {
+  const env = { DB: memoryD1().db, LIMIT: { limit: async () => ({ success: true }) }, ASSETS: { fetch: async () => new Response() } }
+  const [one, two] = [await browser.newContext(), await browser.newContext()]
+  await connect(one, env)
+  await connect(two, env)
+  const [a, b] = [await one.newPage(), await two.newPage()]
+
+  await newGame(a)
+  await growTo(a, 2)
+  await a.getByRole('button', { name: 'Pausar' }).click()
+  await a.getByRole('button', { name: 'Salvar e sair' }).click()
+  await cloud(a)
+  await a.getByRole('button', { name: 'Criar meu código' }).click()
+  const code = await a.locator('p.code').innerText()
+  await expect(a.getByText('Tudo guardado.')).toBeVisible()
+
+  await b.goto('/')
+  await cloud(b)
+  await b.getByRole('button', { name: 'Já tenho um código' }).click()
+  await b.getByLabel('Digite o código').fill('123')
+  await b.getByRole('button', { name: 'Usar este código' }).click()
+  await expect(b.getByText(/12 letras e números/)).toBeVisible()
+  await b.getByLabel('Digite o código').fill(code.toLowerCase().replaceAll('-', ' '))
+  await b.getByRole('button', { name: 'Usar este código' }).click()
+  await b.getByRole('button', { name: /^Continuar.*Nível 2/ }).click()
+  await b.evaluate(() => Object.assign(window.__evolve.world().state, { dnaEarned: 77 }))
+  await b.getByRole('button', { name: 'Pausar' }).click()
+  await b.getByRole('button', { name: 'Salvar e sair' }).click()
+  await b.getByRole('button', { name: /^Continuar.*Nível 2/ }).waitFor()
+
+  await a.getByRole('button', { name: 'Voltar' }).click()
+  await a.getByRole('button', { name: 'Voltar' }).click()
+  await a.getByRole('button', { name: /^Continuar.*Nível 2/ }).click()
+  await a.getByRole('button', { name: 'Pausar' }).click()
+  await a.getByRole('button', { name: 'Salvar e sair' }).click()
+  // O envio termina depois de a tela abrir; ao reabrir o jogo, a pergunta está lá.
+  await expect
+    .poll(async () => {
+      await a.reload()
+      return a.getByRole('heading', { name: 'Qual jogo vale no espaço 1?' }).waitFor({ timeout: 6000 }).then(() => true, () => false)
+    })
+    .toBe(true)
+  await a.getByRole('button', { name: /Da nuvem/ }).click()
+  await a.getByRole('button', { name: /^Continuar.*Nível 2/ }).click()
+  await expect.poll(() => a.evaluate(() => window.__evolve.world().state.dnaEarned)).toBe(77)
+  await one.close()
+  await two.close()
+})
