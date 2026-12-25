@@ -1,6 +1,6 @@
 # Evolve: techspec da primeira versão
 
-**Data:** 25/12/2026 · **Status:** aprovado em 25/12/2026. **Aguardando aprovação:** itens, requisitos e árvore genética (seções 4, 5, 9, 12, 14, 16 e 19) · **Baseado em:** [PRD.md](PRD.md)
+**Data:** 25/12/2026 · **Status:** aprovado em 25/12/2026 · **Baseado em:** [PRD.md](PRD.md)
 
 Define *como* construir o que o PRD pede. Números de equilíbrio são pontos de partida, para ajustar jogando. Estruturas e contratos são decisões.
 
