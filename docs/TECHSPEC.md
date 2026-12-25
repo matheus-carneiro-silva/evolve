@@ -332,12 +332,12 @@ Efeitos e música são sintetizados. A música tem três camadas por ambiente: b
 ## 17. Entrega
 
 - **A cada envio ao GitHub:** testes, checagem de tipos e build.
-- **Navegador:** GitHub Pages, publicado a partir da `main`. O repositório é público, então não há custo.
-- **APK:** montado pelo GitHub Actions com Java 21, porque o ambiente de desenvolvimento não tem o SDK do Android. Sai como arquivo em Releases.
+- **Navegador:** Cloudflare, plano gratuito, publicado a partir da `main` pelo GitHub Actions. Funciona com o repositório privado, o que o GitHub Pages gratuito não permite.
+- **APK:** montado pelo GitHub Actions com Java 21, porque o ambiente de desenvolvimento não tem o SDK do Android. Fica no mesmo site do jogo, para os amigos baixarem sem acesso ao GitHub.
 - **Assinatura:** todos os APKs usam a mesma chave. Sem isso, atualizar exigiria desinstalar e **perder o progresso**. A chave fica nos segredos do GitHub e nunca no repositório.
 - **Primeira carga:** até 400 KB comprimidos, com a fonte Baloo 2 incluída no projeto (licença OFL).
 
-**Depende do dono do projeto:** criar a `main` como branch principal, ativar o Pages, gerar a chave seguindo um roteiro e guardar uma cópia dela. Na etapa 3, criar a conta gratuita na Cloudflare e guardar o token nos segredos do GitHub.
+**Depende do dono do projeto:** gerar a chave seguindo um roteiro e guardar uma cópia dela; criar a conta gratuita na Cloudflare e guardar o token nos segredos do GitHub. Os dois ao fim da etapa 1.
 
 ## 18. Riscos
 
@@ -348,7 +348,7 @@ Efeitos e música são sintetizados. A música tem três camadas por ambiente: b
 | Herbívoro sem graça na luta | Robô de filtro nos chefes e teste com amigos na etapa 3 |
 | Safari pode apagar dados de sites sem uso por alguns dias | Pedir armazenamento persistente; a cópia na nuvem resolve a partir da etapa 3 |
 | Limite gratuito da Cloudflare mudar | O jogo segue funcionando só no aparelho; a troca de servidor fica restrita a `cloud.ts` |
-| Repositório público | Código, PRD e APKs visíveis a qualquer pessoa; nenhum segredo entra no repositório |
+| Jogo e APK acessíveis a quem tiver o link | Aceito: não há dados pessoais. Nenhum segredo entra no repositório, público ou privado |
 
 ## 19. Etapas técnicas
 
@@ -356,7 +356,7 @@ Cada etapa ganha o próprio plano detalhado, escrito depois que a anterior estiv
 
 | Etapa | Entra | Pronta quando |
 |---|---|---|
-| 1. Nadar, comer, crescer | Projeto, `core` básico, 5 níveis, um ninho para renascer, presas e gigante, 1 fartura, visual, salvamento, Pages e APK | Dá para ir do nível 1 ao 5 no link e no APK, e a cena de fartura foi medida em celular |
+| 1. Nadar, comer, crescer | Projeto, `core` básico, 5 níveis, um ninho para renascer, presas e gigante, 1 fartura, visual, salvamento, site e APK | Dá para ir do nível 1 ao 5 no link e no APK, e a cena de fartura foi medida em celular |
 | 2. Editor | Peças da Gota e seus efeitos no nado e na comida, os 2 ninhos, cápsulas, editor | Alguém novo monta uma criatura no celular sem ajuda |
 | 3. Gota completa | Luta, rivais, correntes, Bolhão, dicas, modo leve, progresso na nuvem | Os três robôs vencem o Bolhão; amigos jogaram |
 | 4. Poça | Mapa, 7 espécies, lama, 7 peças, Sugador, viagem, final | Do início ao fim com as três dietas |

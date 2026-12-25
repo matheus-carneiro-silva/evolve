@@ -36,7 +36,7 @@
 
 **Files:** Create `package.json`, `tsconfig.json`, `vite.config.ts`, `index.html`, `.gitignore`, `src/app.ts`, `.github/workflows/ci.yml`; Test `tests/unit/architecture.test.ts`
 
-**Interfaces — Produces:** scripts `dev`, `build`, `typecheck`, `test`, `e2e`. Vite com `base: './'`, para servir no Pages e no APK.
+**Interfaces — Produces:** scripts `dev`, `build`, `typecheck`, `test`, `e2e`. Vite com `base: './'`, para servir na Cloudflare e no APK.
 
 - [ ] **Step 1:** Criar o projeto com versões exatas travadas e `strict: true`.
 - [ ] **Step 2:** Escrever `architecture.test.ts`, com a função `violations(files: Record<string, string>): string[]`:
@@ -294,14 +294,14 @@ expect(viewSize(5, 1).w / viewSize(1, 1).w).toBeCloseTo(1.9208 / 0.5) // mundo e
 
 ### Task 10: Link e APK
 
-**Files:** Create `capacitor.config.ts`, `android/`, `.github/workflows/{pages,apk}.yml`, `docs/ANDROID.md`; Modify `src/platform/{save,lifecycle}.ts`; Test `tests/unit/release.test.ts`
+**Files:** Create `capacitor.config.ts`, `android/`, `wrangler.jsonc`, `.github/workflows/{site,apk}.yml`, `docs/ANDROID.md`; Modify `src/platform/{save,lifecycle}.ts`; Test `tests/unit/release.test.ts`
 
-**Interfaces — Produces:** segredos `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`.
+**Interfaces — Produces:** segredos `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`, `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`.
 
 - [ ] **Step 1:** Teste que falha: `.gitignore` cobre `*.jks` e `*.keystore`; nenhum arquivo versionado tem essas extensões.
-- [ ] **Step 2:** Capacitor com `webDir: 'dist'`, Preferences no salvamento, botão voltar abrindo a pausa, orientação livre. O identificador do app é definitivo: confirmar `io.github.evolvegame` com o dono antes do primeiro APK.
-- [ ] **Step 3:** `pages.yml` publica a partir da `main`. `apk.yml` usa Java 21, incrementa `versionCode` a cada execução e publica em Releases. Sem os segredos, gera só um APK de teste como arquivo da execução, com `teste` no nome, e nunca uma Release.
-- [ ] **Step 4:** `docs/ANDROID.md`: gerar a chave com `keytool`, guardar cópia, cadastrar os segredos, instalar o APK no celular.
+- [ ] **Step 2:** Capacitor com `webDir: 'dist'`, Preferences no salvamento, botão voltar abrindo a pausa, orientação livre. Identificador do app, já aprovado e definitivo: `io.github.evolvegame`.
+- [ ] **Step 3:** `site.yml` publica na Cloudflare a partir da `main`, com o APK assinado no mesmo site, em `/evolve.apk`. Sem os segredos da Cloudflare, termina com aviso e não publica. `apk.yml` usa Java 21 e incrementa `versionCode` a cada execução. Sem a chave, gera só um APK de teste como arquivo da execução, com `teste` no nome, que nunca vai para o site.
+- [ ] **Step 4:** `docs/ANDROID.md`: gerar a chave com `keytool`, guardar cópia, cadastrar os segredos, inclusive os da Cloudflare, instalar o APK no celular.
 - [ ] **Step 5:** `npm test` → passa; `apk.yml` termina com o APK anexado. Commit `feat: link e APK`.
 
 ### Task 11: Conferência em aparelho real
