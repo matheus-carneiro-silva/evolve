@@ -1,6 +1,6 @@
 # Evolve: techspec da primeira versão
 
-**Data:** 25/12/2026 · **Status:** aprovado em 25/12/2026 · **Baseado em:** [PRD.md](PRD.md)
+**Data:** 25/12/2026 · **Status:** aprovado em 25/12/2026. **Aguardando aprovação:** itens, requisitos e árvore genética (seções 4, 5, 9, 12, 14, 16 e 19) · **Baseado em:** [PRD.md](PRD.md)
 
 Define *como* construir o que o PRD pede. Números de equilíbrio são pontos de partida, para ajustar jogando. Estruturas e contratos são decisões.
 
@@ -48,13 +48,15 @@ Define *como* construir o que o PRD pede. Números de equilíbrio são pontos de
 ```
 src/
   core/      world.ts step.ts rng.ts grid.ts body.ts stats.ts growth.ts
+             items.ts loot.ts cysts.ts tree.ts
              movement.ts contact.ts combat.ts feeding.ts spawner.ts
              abundance.ts hazards.ts abilities.ts nest.ts
              ai/ (perception, behaviors)   boss/ (bolhao, sugador)
-  content/   parts.ts species.ts balance.ts maps/ (gota, poca)
+  content/   parts.ts bonuses.ts tree.ts species.ts balance.ts
+             maps/ (gota, poca)
   render/    scene.ts camera.ts creature-mesh.ts materials.ts water.ts
              props.ts effects.ts quality.ts
-  editor/    editor.ts drag.ts history.ts
+  editor/    editor.ts drag.ts history.ts bag.ts tree-view.ts
   ui/        hud.ts menus.ts hints.ts ending.ts strings.ts
   platform/  input.ts save.ts audio.ts lifecycle.ts
   app.ts     troca de telas e laço principal
@@ -81,7 +83,9 @@ type GameEvent =
   | { type: 'hit'; target: Id; source: Id; amount: number; at: Vec2 }
   | { type: 'died'; id: Id; by: Id | null }
   | { type: 'playerDied' }
-  | { type: 'capsule'; part: PartId }
+  | { type: 'cystOpened'; cyst: CystId }
+  | { type: 'itemDropped' | 'itemFound'; item: Item }
+  | { type: 'bagFull' }
   | { type: 'nest'; nest: NestId }
   | { type: 'abilityUsed'; part: PartId }
   | { type: 'bossPhase'; boss: BossId; phase: string }
@@ -105,6 +109,7 @@ interface BodyPlan {
 }
 interface PlacedPart {
   uid: number; part: PartId
+  item: number | null                    // uid do item; null = peça inicial ou de espécie
   at: { on: 'edge'; angle: number }      // 0 = nariz, π = traseira
     | { on: 'back'; x: number; y: number } // -1 a 1, só o lado positivo de y
   rot: number                            // ±45°
@@ -112,36 +117,98 @@ interface PlacedPart {
 }
 ```
 
-- **Simetria:** guarda-se só um lado; o espelho é calculado. Peças a menos de 8° do nariz ou da traseira, ou a menos de 0,08 da linha central das costas, encaixam no centro e ficam únicas. Um par conta como **uma** peça em custo e limite.
+- **Simetria:** guarda-se só um lado; o espelho é calculado. Peças a menos de 8° do nariz ou da traseira, ou a menos de 0,08 da linha central das costas, encaixam no centro e ficam únicas. Um par conta como **uma** peça e usa **um** item.
 - **Onde cada peça encaixa:** bocas, espinhos, ferrão, nadadeiras, caudas, cílios, casca e habilidades no contorno; olhos, placa e antena no contorno ou nas costas.
 - **Limite de peças:** 4 + nível de tamanho.
-- **Validação:** `validateBody(plan, unlocked, level, dnaEarned): BodyError[]`. Exige ao menos uma boca, no máximo uma habilidade, peças liberadas, custo e limite respeitados. É usada pelo editor. Ao abrir um jogo salvo, um corpo que ficou caro demais por mudança de preços **continua valendo** até a próxima edição; peças desconhecidas são retiradas com aviso.
+- **Tamanho da peça:** o requisito é multiplicado pela escala e arredondado para cima. Peças iniciais, que não têm requisito, vão só até 1,0. Sem isso, aumentar tudo ao máximo seria sempre a melhor escolha.
+- **Validação:** `validateBuild(build, level): BuildError[]`. Exige ao menos uma boca que ainda coma algo, no máximo uma habilidade, cada item usado uma vez só, requisitos e limite de peças respeitados, e a árvore ligada ao centro. É usada pelo editor. Um jogo salvo que ficou irregular por mudança de equilíbrio **continua valendo** até a próxima edição; peças desconhecidas são retiradas com aviso.
 
-**DNA nunca é descontado.** Guarda-se só o total ganho: `disponível = ganho − custo do corpo atual`. Assim, tirar uma peça devolve tudo por construção, e desfazer não tem como criar ou perder DNA.
+```ts
+interface Build { body: BodyPlan; items: Item[]; tree: NodeId[] }
+```
 
-### Da peça ao efeito
+### Da build ao efeito
 
-`deriveStats(plan, level): Stats` é uma função pura, usada na luta e nas barras do editor.
+`deriveStats(build, level): Stats` é uma função pura, usada na simulação e nas barras do editor. Peças, bônus de itens e nós da árvore falam a mesma língua:
 
-| Peça | Custo | Efeito inicial |
+```ts
+type Effect =
+  | { stat: StatId; add?: number; percent?: number }
+  | { trait: 'membrana' | 'motilidade' | 'nucleo'; add: number }
+  | { rule: RuleId }                     // muda comportamento; tratada no core
+```
+
+Ordem: valor da peça → soma dos `add` → soma dos `percent` → limites. Percentuais se somam, não se multiplicam, para as combinações não explodirem. Criaturas usam o mesmo cálculo, sem itens nem árvore.
+
+**M** = Membrana, **T** = Motilidade, **N** = Núcleo.
+
+| Peça | Pede | Efeito inicial |
 |---|---|---|
-| Filtro | 5 | Come algas, 100% de rendimento |
-| Mandíbula | 15 | Come carne, 100%; 12 de dano por mordida |
-| Tromba | 20 | Come os dois, 70% |
-| Olho simples / composto | 5 / 20 | Visão +25% / +50%; composto revela quem está na lama |
-| Cauda / dupla | 10 / 25 | Velocidade +15% / +28%; efeito cheio atrás, metade dos lados |
-| Nadadeira | 10 | Giro +25% por par |
-| Espinho | 15 | 10 de dano num setor de 50° |
-| Ferrão | 30 | 22 de dano num setor de 25°; só até 60° do nariz |
-| Placa | 15 | −50% de dano num setor de 70°; nas costas, −15% em tudo |
-| Casca | 30 | −35% de dano em tudo, velocidade −15% |
-| Cílios | 15 | Atraem comida a até 2 raios do corpo |
-| Antena | 15 | Aponta para comida e ninho mais próximos |
-| Jato | 20 | Arrancada de 0,4 s a 3× a velocidade; recarga de 4 s |
-| Veneno | 25 | Rastro por 3 s, 8 de dano por segundo; recarga de 8 s |
-| Choque | 30 | 15 de dano e 1,2 s de paralisia em 2,5 raios; recarga de 9 s |
+| Filtro (inicial) | nada | Come algas, 100% de rendimento |
+| Olho simples (inicial) | nada | Visão +25% |
+| Cauda (inicial) | nada | Velocidade +15%; efeito cheio atrás, metade dos lados |
+| Espinho | nada | 10 de dano num setor de 50° |
+| Mandíbula | 2 M | Come carne, 100%; 12 de dano por mordida |
+| Tromba | 2 N | Come os dois, 70% |
+| Nadadeira | 2 T | Giro +25% por par |
+| Placa | 4 M | −50% de dano num setor de 70°; nas costas, −15% em tudo |
+| Jato | 4 T | Arrancada de 0,4 s a 3× a velocidade; recarga de 4 s |
+| Cílios | 4 N | Atraem comida a até 2 raios do corpo |
+| Cauda dupla | 8 T | Velocidade +28%; efeito cheio atrás, metade dos lados |
+| Olho composto | 6 N | Visão +50%; revela quem está na lama |
+| Antena | 6 N | Aponta para comida e ninho mais próximos |
+| Veneno | 8 N | Rastro por 3 s, 8 de dano por segundo; recarga de 8 s |
+| Choque | 6 M, 8 N | 15 de dano e 1,2 s de paralisia em 2,5 raios; recarga de 9 s |
+| Ferrão | 8 M, 6 T | 22 de dano num setor de 25°; só até 60° do nariz |
+| Casca | 12 M | −35% de dano em tudo, velocidade −15% |
 
-Bônus repetidos somam até 60% de velocidade, 75% de giro e 100% de visão. Redução total de dano para em 70%. O corpo inicial tem filtro, um par de olhos simples e uma cauda, e começa já pago.
+Bônus repetidos somam até 60% de velocidade, 75% de giro e 100% de visão. Redução total de dano para em 70%. O corpo inicial tem filtro, um par de olhos simples e uma cauda.
+
+### Itens e variações
+
+```ts
+interface Item { uid: number; part: PartId
+  tier: 'comum' | 'mutante' | 'aberrante'
+  bonuses: { id: BonusId; value: number }[]   // 0, 1 ou 2
+  favorite: boolean; keep: boolean }          // keep: nunca vira DNA
+```
+
+- **Bônus** ficam em `content/bonuses.ts`: peças em que servem, faixa de valor, nome e `Effect`. Exemplos: *afiado* (+15 a 30% de dano), *leve* (tira a perda de velocidade), *tóxico* (regra: envenena por 2 s).
+- **Requisito extra:** mutante pede +2 na característica principal da peça; aberrante pede +4 nela, mais 3 em outra quando o bônus muda o comportamento. O espinho, que não pede nada, segue a mesma conta a partir de zero.
+- **Nome e aparência:** o bônus entra no nome ("Espinho afiado"). Mutante tem ponta clara e aberrante tem veios que pulsam; na bolsa, cada tipo tem também um símbolo.
+- **Bolsa:** 40 lugares. Peças em uso não ocupam lugar. Tirar uma peça do corpo sempre funciona, mesmo com a bolsa cheia; só não dá para pegar peças novas até abrir espaço. A peça não pega continua na água.
+- **Virar DNA:** comum 3, mutante 8, aberrante 20. Pede confirmação, porque não tem volta. Peça em uso, favorita ou `keep` é recusada.
+
+### Peças soltas em combate
+
+- Vale para **criaturas vencidas em luta**. Presa engolida inteira não solta peça, para não virar colheita.
+- **Chance:** 15%, mais 10 pontos a cada vitória sem peça, voltando a 15% quando cai. O contador é salvo.
+- **Qual peça:** sorteio igual entre as que a espécie usa, fora as iniciais.
+- **Tipo:** comum 65%, mutante 28%, aberrante 7%. Chefes soltam uma peça aberrante garantida: Cílios no Bolhão, Ferrão no Sugador.
+- Todo sorteio usa o gerador do `World`. A peça flutua no lugar até ser tocada e não some enquanto o jogo estiver aberto. Pegar uma peça salva na hora.
+
+### Árvore genética
+
+```ts
+interface TreeNode { id: NodeId; region: 'membrana' | 'motilidade' | 'nucleo'
+  kind: 'pequeno' | 'notavel' | 'mutacao'
+  at: Vec2; links: NodeId[]; effects: Effect[] }
+```
+
+- São 60 nós em `content/tree.ts`: 44 pequenos, 12 notáveis e 4 mutações. Dos pequenos, 30 dão +2 numa característica.
+- **Só se guarda a lista de nós comprados.** `disponível = DNA ganho − custo da árvore`, então desfazer devolve tudo por construção e a ordem de compra não importa.
+- **Preço:** a enésima passiva custa `8 + 3n`. Notável soma 20 e mutação soma 60.
+- **Tirar um nó** que deixaria outros soltos é recusado, mostrando quais dependem dele. Há também "refazer tudo".
+- **Mutações iniciais:**
+
+| Mutação | Muda | Preço |
+|---|---|---|
+| Fotossíntese | Cura 2 por segundo fora da lama, mesmo em luta | Não come carne |
+| Casca viva | Placas e casca protegem o dobro, até o limite de 70% | Não usa jato |
+| Nado frenético | Habilidades recarregam no dobro da velocidade | −30% de vida |
+| Quimiotaxia | Comida próxima vem até você | −15% de velocidade |
+
+- Cada regra é uma função pequena em `core`, ligada por `RuleId`. Um teste garante que todo `RuleId` do conteúdo existe no `core`.
 
 ## 5. Tamanho, crescimento e câmera
 
@@ -160,7 +227,8 @@ Raio do jogador: `0,5 × 1,4^(nível − 1)`. Níveis 1 a 5 na Gota, 6 a 10 na P
 - **Velocidade:** `5 × (raio / 0,5)^0,7`. A das outras criaturas é uma fração da velocidade base do jogador naquele nível (presas 0,7; gigante 0,8), para um gigante assustar sem ser impossível de fugir.
 - **Comida pequena:** rende `raio da comida ÷ (0,15 × seu raio)`, entre 5% e 100%.
 - **Crescimento para subir:** 50, 100, 160 e 230 pontos na Gota, o que dá cerca de 12 min a um robô; os da Poça serão calibrados do mesmo jeito. Alga rende 1, pedaço de carne rende 3.
-- **DNA:** alga 1, carne 3, criatura derrotada 5, Bolhão 60, Sugador 120. A derrota dá DNA mesmo a quem não come carne.
+- **DNA:** comer dá 25% do crescimento em DNA; criatura vencida em luta dá 10 na Gota e 12 na Poça; Bolhão 100, Sugador 200. A vitória dá DNA mesmo a quem não come carne. Até a etapa 4, sem lutas, comer dá 100%.
+- **Conta de referência:** perto de 430 de DNA ao sair da Gota, ou 14 passivas simples; perto de 1.550 ao fim da Poça, ou 27 passivas com 5 notáveis e uma mutação.
 - **Câmera:** altura proporcional ao raio, com transição de 1,5 s ao subir. O mundo encolhe na tela e o jogador mantém o mesmo tamanho aparente. Mostra a mesma área em pé e deitado, para nenhuma orientação ter vantagem.
 - **Névoa:** o alcance da visão é 70% da área mostrada, mais os olhos. É calculada no shader pela distância até o jogador.
 
@@ -211,7 +279,8 @@ interface AbundanceDef { id: string; at: Vec2; radius: number
 
 Mapas são círculos com correnteza na borda que empurra de volta. Raio 140 na Gota e 600 na Poça. Pontos importantes são fixos no arquivo do mapa; comida e criaturas são sorteadas.
 
-- **Caminho obrigatório da Gota:** a área do ninho 1 só se liga ao resto por um estreito, e a cápsula do espinho está nele, larga o bastante para não dar para passar sem pegar.
+- **Caminho obrigatório da Gota:** a área do ninho 1 só se liga ao resto por um estreito, e o cisto do espinho está nele, largo o bastante para não dar para passar sem abrir. Esse espinho é comum e `keep`: não vira DNA, para ninguém ficar sem como ferir.
+- **Cistos:** ficam em pontos fixos do mapa, cada um com uma peça definida e tipo sorteado ao abrir: comum 40%, mutante 45%, aberrante 15%. São sólidos e abrem com 3 golpes: mordida de qualquer boca, a cada 0,5 s, ou batida a mais de 60% da velocidade. Abertos, ficam salvos e não voltam. Os com guardião têm uma criatura presa a um raio em volta.
 - **Correntes:** faixas com direção e força, somadas à velocidade. Nunca mais fortes que 70% da velocidade do jogador.
 - **Lama:** velocidade −40%, esconde caçadores.
 - **Ninho:** ao entrar, salva, recupera a vida e mostra o botão do editor. O mesmo menu leva a ambientes já visitados.
@@ -249,16 +318,21 @@ O jogo sugere o modo leve se a média ficar abaixo de 40 quadros por 5 s, uma ve
 
 ## 12. Editor
 
+- **Três abas:** Corpo, Bolsa e Árvore. As três mexem no mesmo rascunho (`body` e `tree`), então barras, avisos e desfazer valem para tudo.
 - Usa a mesma cena e a mesma malha do jogo, com câmera fixa de cima. Bandeja, barras e botões são HTML.
 - **Arrastar:** a peça aparece 48 px acima do dedo, para não ficar escondida, e encaixa no ponto válido mais próximo. Solta fora do corpo, é removida.
 - **Peça selecionada:** alças de girar e aumentar com área de toque de pelo menos 44 px, mais botões de − e + como alternativa.
-- **Histórico:** lista de `BodyPlan` completos, até 50. Desfazer é trocar de item.
+- **Histórico:** lista de rascunhos completos, até 50. Virar DNA fica fora dele. Desfazer é trocar de item.
 - **Testar:** nada numa área vazia com o corpo em edição; voltar não perde nada.
-- **Sair** só fica ativo com o corpo válido; caso contrário, mostra o motivo.
+- **Bolsa:** filtro por tipo de peça e comparação com a que está no lugar, usando `deriveStats` nas duas versões. O que falta aparece como "faltam 3 de Núcleo"; tocar ali leva à árvore com o caminho mais barato marcado.
+- **Árvore:** SVG, com arrastar e aproximar. Abre num zoom em que cada nó tem 44 px de toque. Tocar num nó mostra efeito, caminho e custo total; comprar é outro toque. Todos os nós são alcançáveis por teclado.
+- A aba Árvore aparece quando a pessoa acha a primeira peça com requisito.
+- **Sair** só fica ativo com a build válida; caso contrário, mostra o motivo.
 
 ```ts
 snap(plan: BodyPlan, part: PartId, point: Vec2): PlacedPart['at'] | null
-apply(plan: BodyPlan, action: EditAction): BodyPlan      // nunca altera o original
+apply(draft: Draft, action: EditAction): Draft           // nunca altera o original
+pathTo(tree: NodeId[], goal: NodeId): NodeId[]           // caminho mais barato
 ```
 
 ## 13. Entrada
@@ -271,23 +345,26 @@ apply(plan: BodyPlan, action: EditAction): BodyPlan      // nunca altera o origi
 ## 14. Salvamento
 
 ```ts
-interface SaveV1 { version: 1; savedAt: number
-  player: { body: BodyPlan; growth: number; level: number; dnaEarned: number }
-  unlocked: PartId[]; capsules: string[]; bosses: BossId[]; hints: HintId[]
+interface SaveV2 { version: 2; savedAt: number
+  player: { body: BodyPlan; items: Item[]; tree: NodeId[]
+    growth: number; level: number; dnaEarned: number; dryStreak: number }
+  cysts: CystId[]; bosses: BossId[]; hints: HintId[]
   visited: MapId[]; at: { map: MapId; nest: NestId }; finished: boolean }
 
 interface SaveStore { load(slot: 1|2|3): Promise<LoadResult>
-  save(slot: 1|2|3, data: SaveV1): Promise<void>; remove(slot: 1|2|3): Promise<void> }
+  save(slot: 1|2|3, data: SaveV2): Promise<void>; remove(slot: 1|2|3): Promise<void> }
 ```
 
 - **Onde:** `localStorage` no navegador, Preferences do Capacitor no Android.
 - **Quando:** nos momentos do PRD e também ao sair da aba ou do app.
 - **Segurança:** grava uma cópia anterior antes de sobrescrever. Se o atual estiver ilegível, usa a cópia e avisa. Nunca apaga um salvamento que não entendeu.
-- **Versões:** `migrate(raw: unknown): SaveV1` converte formatos antigos.
+- **Versões:** `migrate(raw: unknown): SaveV2` converte formatos antigos. O V1 da etapa 1 usa tromba e nadadeira, que agora são encontradas: elas viram itens comuns da pessoa, já no corpo, e nada se perde. DNA e crescimento ficam iguais.
+- **Validação completa** de corpo, itens e árvore ao abrir: tipos, faixas, peças conhecidas e itens existentes. Corpo malformado é tratado como ilegível, e a cópia anterior é usada.
+- **Tamanho:** com a bolsa cheia, cerca de 8 KB por espaço.
 - **Ao continuar**, começa no último ninho.
 - **Falha ao gravar** (sem espaço, modo privado): aviso visível e o jogo segue.
 
-### Cópia na nuvem (etapa 3)
+### Cópia na nuvem (etapa 4)
 
 O aparelho é a fonte principal; a nuvem é cópia. `platform/cloud.ts` envolve o `SaveStore`, então o resto do jogo não muda.
 
@@ -321,10 +398,12 @@ Efeitos e música são sintetizados. A música tem três camadas por ambiente: b
 
 | Tipo | O que garante |
 |---|---|
-| Unidade | Peças, custos, encaixe, simetria, dano, crescimento, salvamento e migração |
+| Unidade | Peças, requisitos, itens, árvore, encaixe, simetria, dano, crescimento, salvamento e migração |
 | Simulação sem tela | Mesma semente dá o mesmo resultado; 10 min de jogo sem valores inválidos nem passar dos limites |
 | Robôs jogadores | Três robôs (filtro, mandíbula, tromba) vencem cada chefe; um quarto mede o tempo até cada nível |
-| Conteúdo | Toda peça é alcançável; o estreito não tem desvio; fartura longe dos ninhos |
+| Itens e árvore | Chances dentro do esperado em 10 mil sorteios; nenhuma sequência de compra e devolução cria ou perde DNA; todo nó é alcançável e toda peça tem requisito possível com o DNA da versão |
+| Equilíbrio | Três builds bem diferentes vencem os dois chefes; o tempo da mais lenta é no máximo o dobro do da mais rápida |
+| Conteúdo | Toda peça está num cisto, numa criatura ou num chefe; o estreito não tem desvio; fartura longe dos ninhos |
 | Arquitetura | As regras de dependência da seção 2 |
 | Navegador | Abrir, nadar, comer, editar, salvar e continuar, em tamanho de celular e de computador |
 
@@ -346,8 +425,10 @@ Efeitos e música são sintetizados. A música tem três camadas por ambiente: b
 |---|---|
 | Fartura pesada em celular simples | Desenho em lote desde a etapa 1 e medição em aparelho já nela |
 | Editor ruim no dedo | Teste com uma pessoa que nunca jogou ao fim da etapa 2, antes de fazer mais peças |
-| Herbívoro sem graça na luta | Robô de filtro nos chefes e teste com amigos na etapa 3 |
-| Safari pode apagar dados de sites sem uso por alguns dias | Pedir armazenamento persistente; a cópia na nuvem resolve a partir da etapa 3 |
+| Variações e árvore multiplicam as combinações | Percentuais só somam, com limites; robôs com builds diferentes; bônus e nós são dados, ajustáveis sem mexer em código |
+| Árvore grande demais para o celular | Um protótipo só da tela, testado no aparelho no começo da etapa 3 |
+| Herbívoro sem graça na luta | Robô de filtro nos chefes e teste com amigos na etapa 4 |
+| Safari pode apagar dados de sites sem uso por alguns dias | Pedir armazenamento persistente; a cópia na nuvem resolve a partir da etapa 4 |
 | Limite gratuito da Cloudflare mudar | O jogo segue funcionando só no aparelho; a troca de servidor fica restrita a `cloud.ts` |
 | Jogo e APK acessíveis a quem tiver o link | Aceito: não há dados pessoais. Nenhum segredo entra no repositório, público ou privado |
 
@@ -358,9 +439,12 @@ Cada etapa ganha o próprio plano detalhado, escrito depois que a anterior estiv
 | Etapa | Entra | Pronta quando |
 |---|---|---|
 | 1. Nadar, comer, crescer | Projeto, `core` básico, 5 níveis, um ninho para renascer, presas e gigante, 1 fartura, visual, salvamento, site e APK | Dá para ir do nível 1 ao 5 no link e no APK, e a cena de fartura foi medida em celular |
-| 2. Editor | Peças da Gota e seus efeitos no nado e na comida, os 2 ninhos, cápsulas, editor | Alguém novo monta uma criatura no celular sem ajuda |
-| 3. Gota completa | Luta, rivais, correntes, Bolhão, dicas, modo leve, progresso na nuvem | Os três robôs vencem o Bolhão; amigos jogaram |
-| 4. Poça | Mapa, 7 espécies, lama, 7 peças, Sugador, viagem, final | Do início ao fim com as três dietas |
-| 5. Acabamento | Som, equilíbrio, ajustes | Critérios da seção 14 do PRD |
+| 2. Editor e peças | Editor, itens com variações, bolsa, cistos, o estreito, os 2 ninhos e as peças da Gota no nado e na comida. Requisitos ainda desligados. Salvamento V2 | Alguém novo monta uma criatura no celular sem ajuda; jogos da etapa 1 abrem |
+| 3. Árvore | 60 nós, características, requisitos, tela da árvore | Dá para achar uma peça, ver o que falta, comprar o caminho e usá-la, no celular |
+| 4. Gota completa | Luta, rivais, peças soltas, correntes, Bolhão, dicas, modo leve, progresso na nuvem | Os três robôs vencem o Bolhão; amigos jogaram |
+| 5. Poça | Mapa, 7 espécies, lama, 7 peças, Sugador, viagem, final | Do início ao fim com as três dietas |
+| 6. Acabamento | Som, equilíbrio, ajustes | Critérios da seção 15 do PRD |
+
+Bônus e nós que dependem de luta entram na etapa 4; até lá, não são sorteados nem aparecem para compra. Quando os requisitos ligarem, na etapa 3, um corpo montado antes continua valendo até a próxima edição.
 
 Na etapa 1 o corpo é fixo e usa a **tromba**, para dar para comer algas e presas antes de existir editor. Ele já usa `BodyPlan`, para o editor não exigir refazer nada.

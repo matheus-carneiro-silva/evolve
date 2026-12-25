@@ -1,6 +1,6 @@
 # Evolve: PRD
 
-**Data:** 25/12/2026 · **Status:** aprovado em 25/12/2026. **Aguardando aprovação:** árvore genética, peças encontradas e requisitos (seções 3, 5, 6, 7, 11, 14 e 15).
+**Data:** 25/12/2026 · **Status:** aprovado em 25/12/2026, com a árvore genética, as peças encontradas e os requisitos
 
 Itens marcados com **(P)** são propostas feitas durante a escrita, não decisões do dono do projeto. Podem ser trocados sem mexer no resto.
 
