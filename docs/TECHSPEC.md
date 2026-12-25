@@ -120,7 +120,8 @@ interface PlacedPart {
 - **Simetria:** guarda-se só um lado; o espelho é calculado. Peças a menos de 8° do nariz ou da traseira, ou a menos de 0,08 da linha central das costas, encaixam no centro e ficam únicas. Um par conta como **uma** peça e usa **um** item.
 - **Onde cada peça encaixa:** bocas, espinhos, ferrão, nadadeiras, caudas, cílios, casca e habilidades no contorno; olhos, placa e antena no contorno ou nas costas.
 - **Limite de peças:** 4 + nível de tamanho.
-- **Tamanho da peça:** o requisito é multiplicado pela escala e arredondado para cima. Peças iniciais, que não têm requisito, vão só até 1,0. Sem isso, aumentar tudo ao máximo seria sempre a melhor escolha.
+- **Forma do corpo:** cada 0,1 a mais de comprimento dá +1,5% de velocidade e −3% de giro.
+- **Tamanho da peça:** nas bocas, muda o alcance, não o rendimento; nas outras, multiplica o efeito. O requisito é multiplicado pela escala e arredondado para cima. Peças iniciais, que não têm requisito, vão só até 1,0. Sem isso, aumentar tudo ao máximo seria sempre a melhor escolha.
 - **Validação:** `validateBuild(build, level): BuildError[]`. Exige ao menos uma boca que ainda coma algo, no máximo uma habilidade, cada item usado uma vez só, requisitos e limite de peças respeitados, e a árvore ligada ao centro. É usada pelo editor. Um jogo salvo que ficou irregular por mudança de equilíbrio **continua valendo** até a próxima edição; peças desconhecidas são retiradas com aviso.
 
 ```ts
@@ -318,6 +319,7 @@ O jogo sugere o modo leve se a média ficar abaixo de 40 quadros por 5 s, uma ve
 
 ## 12. Editor
 
+- **Etapa 2, sem abas:** a bandeja mostra as peças iniciais e as da bolsa, por grupo. Tocar numa peça já a põe no melhor lugar e mostra o que mudou; uma segunda habilidade troca a antiga. As abas abaixo chegam com a árvore.
 - **Três abas:** Corpo, Bolsa e Árvore. As três mexem no mesmo rascunho (`body` e `tree`), então barras, avisos e desfazer valem para tudo.
 - Usa a mesma cena e a mesma malha do jogo, com câmera fixa de cima. Bandeja, barras e botões são HTML.
 - **Arrastar:** a peça aparece 48 px acima do dedo, para não ficar escondida, e encaixa no ponto válido mais próximo. Solta fora do corpo, é removida.
@@ -439,11 +441,13 @@ Cada etapa ganha o próprio plano detalhado, escrito depois que a anterior estiv
 | Etapa | Entra | Pronta quando |
 |---|---|---|
 | 1. Nadar, comer, crescer | Projeto, `core` básico, 5 níveis, um ninho para renascer, presas e gigante, 1 fartura, visual, salvamento, site e APK | Dá para ir do nível 1 ao 5 no link e no APK, e a cena de fartura foi medida em celular |
-| 2. Editor e peças | Editor, itens com variações, bolsa, cistos, o estreito, os 2 ninhos e as peças da Gota no nado e na comida. Requisitos ainda desligados. Salvamento V2 | Alguém novo monta uma criatura no celular sem ajuda; jogos da etapa 1 abrem |
+| 2. Editor e peças | Editor, itens com variações, cistos, o estreito, os 2 ninhos e quatro peças para achar: nadadeira, mandíbula, tromba e jato. Requisitos ainda desligados. Salvamento V2 | Alguém novo monta uma criatura no celular sem ajuda; jogos da etapa 1 abrem |
 | 3. Árvore | 60 nós, características, requisitos, tela da árvore | Dá para achar uma peça, ver o que falta, comprar o caminho e usá-la, no celular |
 | 4. Gota completa | Luta, rivais, peças soltas, correntes, Bolhão, dicas, modo leve, progresso na nuvem | Os três robôs vencem o Bolhão; amigos jogaram |
 | 5. Poça | Mapa, 7 espécies, lama, 7 peças, Sugador, viagem, final | Do início ao fim com as três dietas |
 | 6. Acabamento | Som, equilíbrio, ajustes | Critérios da seção 15 do PRD |
+
+Na etapa 2, o cisto do estreito traz uma nadadeira; na 4, entra outro ali, com o espinho. Virar DNA e favoritar chegam na etapa 3, e cistos com guardião, na 4. O jogo novo começa só com filtro, que come algas.
 
 Bônus e nós que dependem de luta entram na etapa 4; até lá, não são sorteados nem aparecem para compra. Quando os requisitos ligarem, na etapa 3, um corpo montado antes continua valendo até a próxima edição.
 
