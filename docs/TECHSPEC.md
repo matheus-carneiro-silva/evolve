@@ -1,6 +1,6 @@
 # Evolve: techspec da primeira versão
 
-**Data:** 25/12/2026 · **Status:** aguardando aprovação · **Baseado em:** [PRD.md](PRD.md)
+**Data:** 25/12/2026 · **Status:** aprovado em 25/12/2026 · **Baseado em:** [PRD.md](PRD.md)
 
 Define *como* construir o que o PRD pede. Números de equilíbrio são pontos de partida, para ajustar jogando. Estruturas e contratos são decisões.
 
@@ -14,7 +14,7 @@ Define *como* construir o que o PRD pede. Números de equilíbrio são pontos de
 | Interface | HTML e CSS sobre a tela do jogo, sem framework | Poucas telas; botões e texto nítidos e acessíveis de graça |
 | Regras × desenho | Separados: a simulação não conhece Three.js nem o navegador | Permite testar o jogo inteiro sem abrir tela |
 | Android | Capacitor, com os arquivos dentro do APK | Mesmo código da web e funciona sem internet |
-| Servidor | Nenhum | O PRD exclui contas, ranking e multijogador |
+| Servidor | Só a cópia do progresso: Cloudflare Workers + D1, plano gratuito | Sem cadastro; o jogo funciona sem ele. Supabase foi descartado por pausar após 7 dias sem uso |
 | Som | Gerado por código com Web Audio | Sem arquivos para baixar nem direitos de terceiros |
 
 **Versões:** Node 22, Vite 8, Vitest 5, TypeScript 7, Three.js 0.188, Capacitor 9, Playwright para testes no navegador. Todas travadas no `package-lock.json`.
@@ -39,9 +39,9 @@ Define *como* construir o que o PRD pede. Números de equilíbrio são pontos de
 ```
 
 **Regras de dependência**, verificadas por teste automático:
-- `core` importa apenas `core` e os tipos de `content`. Nunca `three`, DOM, `Date` ou `Math.random`.
+- `core` importa apenas `core` e `content`. Nunca `three`, DOM, `Date` ou `Math.random`.
 - `render` lê o `World` e nunca o altera.
-- `content` contém dados, sem lógica.
+- `content` contém dados, sem lógica, e importa apenas tipos de `core`.
 
 ### Pastas
 
@@ -157,7 +157,7 @@ Raio do jogador: `0,5 × 1,4^(nível − 1)`. Níveis 1 a 5 na Gota, 6 a 10 na P
 
 - **Regra de tamanho:** engole-se quem tem até 55% do próprio raio; entre isso e o inverso, há luta. Engolir criatura exige boca que coma carne. Quem só tem filtro não engole nem é obrigado a caçar.
 - **O gigante da Gota tem raio 3,6:** engole você até o nível 5 e vira presa no nível 9. O da Poça tem raio 20 e continua ameaça até o nível 10.
-- **Velocidade:** `5 × (raio / 0,5)^0,7`.
+- **Velocidade:** `5 × (raio / 0,5)^0,7`. A das outras criaturas é uma fração da velocidade base do jogador naquele nível (presas 0,7; gigante 0,8), para um gigante assustar sem ser impossível de fugir.
 - **Comida pequena:** rende `raio da comida ÷ (0,15 × seu raio)`, entre 5% e 100%.
 - **Crescimento para subir:** 25, 35, 45 e 55 pontos na Gota; 70, 85, 100 e 120 na Poça. Alga rende 1, pedaço de carne rende 3.
 - **DNA:** alga 1, carne 3, criatura derrotada 5, Bolhão 60, Sugador 120. A derrota dá DNA mesmo a quem não come carne.
@@ -190,7 +190,7 @@ Cada espécie é dado: `BodyPlan`, raio, dieta, comportamento e pesos. Ela usa a
 | Gota | 2 | 2 | 1 |
 | Poça | 3 | 3 | 1 |
 
-A reposição mantém cerca de **10 criaturas** por área em água aberta, sempre fora da tela, com raios ajustados ao nível para sempre haver presa, rival e ameaça.
+A reposição mantém cerca de **10 criaturas** na região ativa em água aberta, sempre fora da tela, com raios ajustados ao nível para sempre haver presa, rival e ameaça.
 
 ## 8. Pontos de fartura
 
@@ -286,6 +286,25 @@ interface SaveStore { load(slot: 1|2|3): Promise<LoadResult>
 - **Ao continuar**, começa no último ninho.
 - **Falha ao gravar** (sem espaço, modo privado): aviso visível e o jogo segue.
 
+### Cópia na nuvem (etapa 3)
+
+O aparelho é a fonte principal; a nuvem é cópia. `platform/cloud.ts` envolve o `SaveStore`, então o resto do jogo não muda.
+
+- **Código:** 12 caracteres sorteados com segurança, em alfabeto sem letras ambíguas, como `7K2M-PX49-QH3T`. Vale para os 3 espaços. O servidor guarda só o hash dele.
+- **Tabela:** `saves(code_hash, slot, rev, data, updated_at)`, chave `(code_hash, slot)`.
+
+| Rota | Faz |
+|---|---|
+| `GET /v1/saves` | Devolve os espaços do código |
+| `PUT /v1/saves/:slot` | Grava se `baseRev` for a atual; senão responde 409 com a versão do servidor |
+| `DELETE /v1/saves` | Apaga tudo daquele código |
+
+- O código vai no cabeçalho `Authorization`, nunca no endereço.
+- **Proteções:** até 32 KB por espaço, formato validado, limite de tentativas por origem, acesso só do site e do app.
+- **Envio:** no máximo um a cada 30 s e ao sair, com novas tentativas quando a internet voltar.
+- **Conflito (409):** o jogo mostra nível, ambiente e data dos dois e a pessoa escolhe. Nunca decide sozinho.
+- **Código local:** pasta `server/`, com testes próprios e publicação pelo GitHub Actions.
+
 ### Menus e opções
 
 - **Início:** Continuar (o espaço mais recente), Novo jogo (escolhe entre os 3 espaços, com confirmação antes de substituir) e Opções.
@@ -318,7 +337,7 @@ Efeitos e música são sintetizados. A música tem três camadas por ambiente: b
 - **Assinatura:** todos os APKs usam a mesma chave. Sem isso, atualizar exigiria desinstalar e **perder o progresso**. A chave fica nos segredos do GitHub e nunca no repositório.
 - **Primeira carga:** até 400 KB comprimidos, com a fonte Baloo 2 incluída no projeto (licença OFL).
 
-**Depende do dono do projeto:** criar a `main` como branch principal, ativar o Pages, gerar a chave seguindo um roteiro e guardar uma cópia dela.
+**Depende do dono do projeto:** criar a `main` como branch principal, ativar o Pages, gerar a chave seguindo um roteiro e guardar uma cópia dela. Na etapa 3, criar a conta gratuita na Cloudflare e guardar o token nos segredos do GitHub.
 
 ## 18. Riscos
 
@@ -327,7 +346,8 @@ Efeitos e música são sintetizados. A música tem três camadas por ambiente: b
 | Fartura pesada em celular simples | Desenho em lote desde a etapa 1 e medição em aparelho já nela |
 | Editor ruim no dedo | Teste com uma pessoa que nunca jogou ao fim da etapa 2, antes de fazer mais peças |
 | Herbívoro sem graça na luta | Robô de filtro nos chefes e teste com amigos na etapa 3 |
-| Safari pode apagar dados de sites sem uso por alguns dias | Pedir armazenamento persistente e avisar no iPhone; não há garantia sem servidor |
+| Safari pode apagar dados de sites sem uso por alguns dias | Pedir armazenamento persistente; a cópia na nuvem resolve a partir da etapa 3 |
+| Limite gratuito da Cloudflare mudar | O jogo segue funcionando só no aparelho; a troca de servidor fica restrita a `cloud.ts` |
 | Repositório público | Código, PRD e APKs visíveis a qualquer pessoa; nenhum segredo entra no repositório |
 
 ## 19. Etapas técnicas
@@ -338,8 +358,8 @@ Cada etapa ganha o próprio plano detalhado, escrito depois que a anterior estiv
 |---|---|---|
 | 1. Nadar, comer, crescer | Projeto, `core` básico, 5 níveis, um ninho para renascer, presas e gigante, 1 fartura, visual, salvamento, Pages e APK | Dá para ir do nível 1 ao 5 no link e no APK, e a cena de fartura foi medida em celular |
 | 2. Editor | Peças da Gota e seus efeitos no nado e na comida, os 2 ninhos, cápsulas, editor | Alguém novo monta uma criatura no celular sem ajuda |
-| 3. Gota completa | Luta, rivais, correntes, Bolhão, dicas, modo leve | Os três robôs vencem o Bolhão; amigos jogaram |
+| 3. Gota completa | Luta, rivais, correntes, Bolhão, dicas, modo leve, progresso na nuvem | Os três robôs vencem o Bolhão; amigos jogaram |
 | 4. Poça | Mapa, 7 espécies, lama, 7 peças, Sugador, viagem, final | Do início ao fim com as três dietas |
 | 5. Acabamento | Som, equilíbrio, ajustes | Critérios da seção 14 do PRD |
 
-Na etapa 1 o corpo é fixo, mas já usa `BodyPlan`, para o editor não exigir refazer nada.
+Na etapa 1 o corpo é fixo e usa a **tromba**, para dar para comer algas e presas antes de existir editor. Ele já usa `BodyPlan`, para o editor não exigir refazer nada.

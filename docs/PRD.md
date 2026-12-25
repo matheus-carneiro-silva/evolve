@@ -23,7 +23,7 @@ A inspiração é o estágio de célula do Spore. Lá ele é uma introdução cu
 - Aparência 3D simulada: visto de cima, com volume, luz e profundidade.
 
 **Fora do projeto**
-- Monetização, anúncios, contas, ranking, servidor de jogo e multijogador.
+- Monetização, anúncios, cadastro de usuário, ranking e multijogador. O único servidor é o que guarda a cópia do progresso.
 - Compartilhar criaturas dentro do jogo, na primeira versão.
 - Publicação na Play Store e versão para iPhone como app.
 - Simulação biológica realista.
@@ -184,7 +184,9 @@ Comer e morder são automáticos ao encostar a boca. No celular, funciona em pé
 - **Durante o jogo:** vida, nível de tamanho, DNA, habilidade e pausa. Nada mais.
 - **Início:** Continuar, Novo jogo, Opções (som, qualidade, reduzir movimento).
 - Salva sozinho em cada ninho, ao subir de nível, achar peça ou vencer chefe. São 3 espaços de jogo. **(P)**
-- O progresso fica no aparelho. **Navegador e app não compartilham o progresso**, porque isso exigiria servidor.
+- O progresso fica no aparelho, com **cópia na nuvem a partir da etapa 3**. O jogo gera um **código de recuperação**, sem cadastro nem dados pessoais. Digitar o código em outro aparelho, no navegador ou no app, traz o progresso.
+- Sem internet, o jogo funciona igual e atualiza a cópia depois. Se dois aparelhos avançaram separados, o jogo pergunta qual progresso manter.
+- Quem perder o código e o aparelho perde o progresso.
 - No Android funciona sem internet. No navegador, precisa de internet para abrir.
 - Idioma: português do Brasil.
 - **Distribuição:** link para o navegador e arquivo APK para os amigos.
@@ -213,7 +215,7 @@ Comer e morder são automáticos ao encostar a boca. No celular, funciona em pé
 
 1. **Nadar, comer e crescer** numa Gota sem chefe, já com um ponto de fartura, já no link e no APK.
 2. **Editor** com as peças da Gota.
-3. **Luta, perigos e o Bolhão:** a Gota completa, com dicas e modo leve, para os amigos testarem e medirem o desempenho nos celulares deles.
+3. **Luta, perigos e o Bolhão:** a Gota completa, com dicas, modo leve e progresso na nuvem, para os amigos testarem e medirem o desempenho nos celulares deles.
 4. **Poça** completa, com o Sugador e a cena final.
 5. **Acabamento:** som, equilíbrio e ajustes do que os amigos apontarem.
 
@@ -225,6 +227,7 @@ Cada etapa termina jogável.
 - Os dois chefes foram vencidos com cada uma das três dietas.
 - Fechar o jogo a qualquer momento perde, no máximo, o que aconteceu desde o último salvamento.
 - Uma pessoa que nunca jogou monta uma criatura no celular sem ajuda.
+- Um jogo começado no navegador continua no app usando o código.
 - As metas de desempenho foram medidas em pelo menos dois celulares reais.
 
 ## 15. Livre para quem constrói
