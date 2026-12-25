@@ -1,3 +1,4 @@
+import { BALANCE } from '../content/balance'
 import { PARTS } from '../content/parts'
 import { levelForGrowth } from '../core/growth'
 import { STARTERS } from '../core/items'
@@ -15,6 +16,8 @@ export interface SaveV2 {
   at: { map: MapId; nest: NestId }
   finished: boolean
 }
+
+const { minBody, maxBody, minPartScale, maxPartScale } = BALANCE
 
 type Dict = Record<string, unknown>
 const isDict = (v: unknown): v is Dict => typeof v === 'object' && v !== null && !Array.isArray(v)
@@ -41,14 +44,14 @@ function isPlace(at: unknown): boolean {
 
 /** Confere tudo o que o jogo lê do corpo, menos os itens. */
 function checkBody(body: unknown): asserts body is BodyPlan {
-  check(isDict(body) && within(body.length, 0.8, 1.3) && within(body.width, 0.8, 1.3), 'forma do corpo')
+  check(isDict(body) && within(body.length, minBody, maxBody) && within(body.width, minBody, maxBody), 'forma do corpo')
   check(isColor(body.color1) && isColor(body.color2), 'cores')
   check(['listras', 'pintas', 'liso'].includes(body.pattern as string), 'padrão')
   const { parts } = body
   check(Array.isArray(parts), 'peças')
   for (const p of parts as unknown[])
     check(
-      isDict(p) && isUid(p.uid) && isPart(p.part) && isPlace(p.at) && within(p.rot, -0.8, 0.8) && within(p.scale, 0.7, 1.4),
+      isDict(p) && isUid(p.uid) && isPart(p.part) && isPlace(p.at) && within(p.rot, -0.8, 0.8) && within(p.scale, minPartScale, maxPartScale),
       'peça',
     )
   check(unique((parts as PlacedPart[]).map((p) => p.uid)), 'peças repetidas')

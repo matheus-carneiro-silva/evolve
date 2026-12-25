@@ -25,6 +25,12 @@ export const BALANCE = {
   resizeTime: 0.3,
   /** Crescimento e DNA de uma porção inteira. */
   foodValue: { alga: 1, carne: 3 },
+  /** Limites da montagem: tamanho das peças, forma do corpo e peças além do nível. */
+  minPartScale: 0.7,
+  maxPartScale: 1.4,
+  minBody: 0.8,
+  maxBody: 1.3,
+  basePartLimit: 4,
   /** Meias medidas do corpo de comprimento e largura 1, em raios. */
   bodyHalfLength: 1.15,
   bodyHalfWidth: 0.68,

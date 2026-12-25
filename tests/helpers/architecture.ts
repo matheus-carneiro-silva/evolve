@@ -12,13 +12,14 @@ export function violations(files: Record<string, string>): string[] {
   const found: string[] = []
   for (const [file, source] of Object.entries(files)) {
     const layer = file.split('/')[1]
-    if (layer !== 'core' && layer !== 'content') continue
+    const pureEditor = /^src\/editor\/(actions|snap|history)\.ts$/.test(file)
+    if (layer !== 'core' && layer !== 'content' && !pureEditor) continue
     const code = stripComments(source)
     for (const [, type, target] of code.matchAll(IMPORT)) {
       const path = target!.startsWith('.') ? posix.join(posix.dirname(file), target!) : target!
       const inCore = path.startsWith('src/core/')
       const inContent = path.startsWith('src/content/')
-      const allowed = inContent || (inCore && (layer === 'core' || Boolean(type)))
+      const allowed = inContent || (inCore && (layer !== 'content' || Boolean(type)))
       if (!allowed) found.push(`${file} importa ${target}`)
     }
     const banned = FORBIDDEN_IN_CORE.exec(code)
