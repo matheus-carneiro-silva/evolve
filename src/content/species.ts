@@ -47,6 +47,7 @@ export const SPECIES: Record<SpeciesId, SpeciesDef> = {
     role: 'gigante',
     radius: [3.6, 3.6],
     speedFactor: 0.8,
+    turnFactor: 0.2,
     diet: 'carne',
     sight: 13,
     body: {

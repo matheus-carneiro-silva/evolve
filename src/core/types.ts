@@ -240,6 +240,8 @@ export interface SpeciesDef {
   radius: [number, number]
   /** Fração da velocidade base do jogador no nível atual. */
   speedFactor: number
+  /** Quem é enorme vira devagar. Sem isto, 1. */
+  turnFactor?: number
   diet: 'algas' | 'carne'
   sight: number
 }

@@ -37,8 +37,8 @@ export function step(world: World, intent: Intent): GameEvent[] {
   const pace = baseSpeed(radiusForLevel(world.state.level))
   for (const c of world.npcs) {
     const { speed, turn } = statsOf(world, c)
-    const maxSpeed = pace * SPECIES[c.species].speedFactor * speed
-    swim(c, think(world, c), { maxSpeed, turn }, map.radius)
+    const { speedFactor, turnFactor = 1 } = SPECIES[c.species]
+    swim(c, think(world, c), { maxSpeed: pace * speedFactor * speed, turn: turn * turnFactor }, map.radius)
   }
   resolveContacts(world, events)
   collideBlocks(world)
