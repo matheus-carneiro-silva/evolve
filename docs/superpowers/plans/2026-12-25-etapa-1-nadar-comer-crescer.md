@@ -6,7 +6,7 @@
 
 **Architecture:** `core` é uma simulação pura em passo fixo de 1/60 s que recebe `Intent` e devolve `GameEvent[]`. `render` lê o `World` com Three.js, `platform` cuida de entrada e salvamento, e a interface é HTML.
 
-**Tech Stack:** TypeScript 7, Vite 8, Vitest 5, Three.js 0.188, Playwright 1.66, Capacitor 9.
+**Tech Stack:** TypeScript 7, Vite 8, Vitest 5, Three.js 0.188, Playwright 1.63, Capacitor 9.
 
 **Spec:** [TECHSPEC.md](../../TECHSPEC.md) e [PRD.md](../../PRD.md). Em dúvida de aparência, `docs/referencia/`.
 
