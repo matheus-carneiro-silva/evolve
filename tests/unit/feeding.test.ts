@@ -5,6 +5,7 @@ import { IDLE, newWorld, run } from '../helpers/world'
 /** Põe comida parada em relação ao jogador, que está na origem olhando para +x. */
 function withFood(kind: Food['kind'], at: { x: number; y: number }, growth = 0): World {
   const w = newWorld({ growth })
+  w.spawning = false
   w.player.pos = { x: 0, y: 0 }
   w.foods = [{ id: 99, kind, pos: at, radius: 0.15, source: null }]
   return w

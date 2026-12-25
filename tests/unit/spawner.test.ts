@@ -1,0 +1,72 @@
+import { expect, test } from 'vitest'
+import { viewRadius } from '../../src/core/growth'
+import { canEngulf } from '../../src/core/growth'
+import { step } from '../../src/core/step'
+import { dist } from '../../src/core/vec'
+import { put } from '../helpers/creatures'
+import { EAST, IDLE, newWorld, run } from '../helpers/world'
+
+test('criaturas nascem fora da tela e somem longe do jogador', () => {
+  const w = newWorld()
+  const seen = new Set<number>()
+  for (let i = 0; i < 1800; i++) {
+    step(w, EAST)
+    for (const c of w.npcs) {
+      const d = dist(c.pos, w.player.pos)
+      if (!seen.has(c.id)) expect(d).toBeGreaterThan(viewRadius(1))
+      expect(d).toBeLessThanOrEqual(3 * viewRadius(1) + 1)
+      seen.add(c.id)
+    }
+  }
+  expect(seen.size).toBeGreaterThan(10)
+})
+
+test('água aberta fica com cerca de 10 criaturas e no máximo um gigante', () => {
+  const w = newWorld()
+  run(w, 10)
+  expect(w.npcs.length).toBeGreaterThanOrEqual(8)
+  expect(w.npcs.length).toBeLessThanOrEqual(10)
+  expect(w.npcs.filter((c) => c.species === 'bocarra')).toHaveLength(1)
+})
+
+test.each([1, 2, 3, 4, 5])('no nível %i as presas novas cabem na boca do jogador', (level) => {
+  const w = newWorld({ level })
+  run(w, 5)
+  const prey = w.npcs.filter((c) => c.species !== 'bocarra')
+  expect(prey.length).toBeGreaterThan(4)
+  for (const c of prey) expect(canEngulf(w.player.radius, c.radius)).toBe(true)
+})
+
+test('presa foge de quem pode engoli-la, afastando-se', () => {
+  const w = newWorld()
+  w.spawning = false
+  w.player.pos = { x: 0, y: 0 }
+  const prey = put(w, 'pingo', { x: 2.5, y: 0 }, 0.2, Math.PI)
+  run(w, 0.2)
+  expect(prey.mind.state).toBe('fugir')
+  run(w, 1.5)
+  expect(prey.pos.x).toBeGreaterThan(3)
+})
+
+test('fora da fuga, um estado dura pelo menos 0,6 s', () => {
+  const w = newWorld()
+  const last = new Map<number, { state: string; tick: number }>()
+  for (let i = 0; i < 3600; i++) {
+    step(w, IDLE)
+    for (const c of w.npcs) {
+      const before = last.get(c.id)
+      if (before?.state === c.mind.state) continue
+      if (before && before.state !== 'fugir' && c.mind.state !== 'fugir')
+        expect(i - before.tick).toBeGreaterThanOrEqual(36)
+      last.set(c.id, { state: c.mind.state, tick: i })
+    }
+  }
+})
+
+test('o gigante desiste: fugir em linha reta sempre salva', () => {
+  const w = newWorld()
+  w.spawning = false
+  w.player.pos = { x: -50, y: 0 }
+  put(w, 'bocarra', { x: -58, y: 0 }, 3.6, 0)
+  expect(run(w, 20, EAST).filter((e) => e.type === 'playerDied')).toEqual([])
+})

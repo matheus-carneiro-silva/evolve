@@ -1,17 +1,29 @@
-import { feedPlayer, resizePlayer } from './feeding'
-import { baseSpeed } from './growth'
+import { SPECIES } from '../content/species'
+import { think } from './ai/behaviors'
+import { resolveContacts } from './contact'
+import { feedEveryone, resizePlayer } from './feeding'
+import { baseSpeed, radiusForLevel } from './growth'
 import { sanitizeDir, swim } from './movement'
+import { updateNests } from './nest'
+import { updateSpawns } from './spawner'
 import type { GameEvent, Intent, World } from './types'
 
 /** Avança a simulação em 1/60 s, alterando o mundo, e conta o que aconteceu. */
 export function step(world: World, intent: Intent): GameEvent[] {
   const events: GameEvent[] = []
-  const { player } = world
-  player.prev = { ...player.pos }
-  player.prevAngle = player.angle
-  swim(player, sanitizeDir(intent.dir), baseSpeed(player.radius), world.map.radius)
-  feedPlayer(world, events)
+  const { player, map } = world
+  updateSpawns(world)
+  for (const c of [player, ...world.npcs]) {
+    c.prev = { ...c.pos }
+    c.prevAngle = c.angle
+  }
+  if (player.alive) swim(player, sanitizeDir(intent.dir), baseSpeed(player.radius), map.radius)
+  const pace = baseSpeed(radiusForLevel(world.state.level))
+  for (const c of world.npcs) swim(c, think(world, c), pace * SPECIES[c.species].speedFactor, map.radius)
+  resolveContacts(world, events)
+  feedEveryone(world, events)
   resizePlayer(world)
+  updateNests(world, events)
   world.tick++
   return events
 }

@@ -7,6 +7,8 @@ export const radiusForLevel = (level: number) =>
 export const baseSpeed = (radius: number) =>
   BALANCE.baseSpeed * (radius / BALANCE.startRadius) ** BALANCE.speedExponent
 
+export const viewRadius = (level: number) => BALANCE.viewRadii * radiusForLevel(level)
+
 /** Nível para o total já comido. Na Gota, para no 5: o 6 só vem ao vencer o chefe. */
 export const levelForGrowth = (growth: number) =>
   1 + BALANCE.levelThresholds.filter((t) => growth >= t).length

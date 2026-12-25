@@ -1,3 +1,4 @@
+import { Grid } from './grid'
 import { radiusForLevel } from './growth'
 import type { Creature, MapDef, PlayerState, Vec2, World } from './types'
 
@@ -30,6 +31,14 @@ export function createWorld(map: MapDef, player: PlayerState, seed: number): Wor
     nextId: 1,
     player: makeCreature(0, 'player', nest.at, radiusForLevel(player.level)),
     state: { ...player },
+    npcs: [],
     foods: [],
+    creatureGrid: new Grid(4),
+    foodGrid: new Grid(4),
+    spawning: true,
+    lastNest: nest.id,
+    inNest: nest.id,
+    respawnAt: 0,
+    protectedUntil: 0,
   }
 }

@@ -1,6 +1,9 @@
 import { expect, test } from 'vitest'
 import type { Intent } from '../../src/core/types'
-import { EAST, IDLE, newWorld, run } from '../helpers/world'
+import { EAST, IDLE, newWorld as anyWorld, run } from '../helpers/world'
+
+/** Só o jogador na água, para medir o nado sem empurrões. */
+const newWorld = () => Object.assign(anyWorld(), { spawning: false })
 
 const speed = (w: ReturnType<typeof newWorld>) => Math.hypot(w.player.vel.x, w.player.vel.y)
 const go = (x: number, y: number): Intent => ({ dir: { x, y }, ability: false })

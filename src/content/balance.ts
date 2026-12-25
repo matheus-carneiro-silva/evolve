@@ -21,6 +21,29 @@ export const BALANCE = {
   /** Meias medidas do corpo de comprimento e largura 1, em raios. */
   bodyHalfLength: 1.15,
   bodyHalfWidth: 0.68,
+  /** O corpo colide como três círculos: afastamento e raio deles, em raios. */
+  bodyCircleOffset: 0.55,
+  bodyCircleRadius: 0.62,
+  /** Meia diagonal da tela, em raios do jogador. */
+  viewRadii: 16,
+  /** A região ativa vai até este múltiplo da tela; além dela, tudo some. */
+  activeViews: 3,
+  spawnViews: 2.6,
+  maxCreatures: 60,
+  maxFoods: 250,
+  openWaterCreatures: 10,
+  openWaterFoods: 70,
+  algaRadius: [0.15, 0.3] as [number, number],
+  /** Tamanho das presas novas em relação ao jogador. */
+  preyRatio: [0.3, 0.5] as [number, number],
+  minStateSeconds: 0.6,
+  hungerSeconds: 8,
+  chaseSeconds: 6,
+  restSeconds: 5,
+  respawnSeconds: 1.2,
+  protectionSeconds: 3,
+  /** Velocidade com que o ninho empurra caçadores para fora. */
+  nestPush: 9,
   /** Alcance da boca em volta do ponto dela, em raios. */
   mouthReach: 0.3,
 }

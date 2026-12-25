@@ -1,3 +1,5 @@
+import type { Grid } from './grid'
+
 export type Vec2 = { x: number; y: number }
 export type Id = number
 
@@ -71,6 +73,33 @@ export interface Creature {
   alive: boolean
 }
 
+export type AiState = 'passear' | 'comer' | 'cacar' | 'fugir'
+
+export interface Mind {
+  state: AiState
+  /** Passo em que entrou no estado atual. */
+  since: number
+  heading: number
+  goal: Vec2 | null
+  /** 0 = satisfeito, 1 = faminto. */
+  hunger: number
+  /** Passo até o qual o caçador descansa. */
+  tiredUntil: number
+}
+
+export type Npc = Creature & { species: SpeciesId; mind: Mind }
+
+export interface SpeciesDef {
+  id: SpeciesId
+  role: 'presa' | 'gigante'
+  body: BodyPlan
+  radius: [number, number]
+  /** Fração da velocidade base do jogador no nível atual. */
+  speedFactor: number
+  diet: 'algas' | 'carne'
+  sight: number
+}
+
 export type FoodKind = 'alga' | 'carne'
 
 export interface Food {
@@ -89,8 +118,18 @@ export interface World {
   tick: number
   nextId: Id
   player: Creature
+  npcs: Npc[]
   state: PlayerState
   foods: Food[]
+  creatureGrid: Grid<Creature>
+  foodGrid: Grid<Food>
+  /** Repõe criaturas e comida em volta do jogador. */
+  spawning: boolean
+  lastNest: NestId
+  /** Ninho em que o jogador está agora. */
+  inNest: NestId | null
+  respawnAt: number
+  protectedUntil: number
 }
 
 export interface Intent {
@@ -101,3 +140,7 @@ export interface Intent {
 export type GameEvent =
   | { type: 'ate'; food: FoodKind; dna: number; growth: number }
   | { type: 'levelUp'; level: number }
+  | { type: 'died'; id: Id; by: Id }
+  | { type: 'playerDied' }
+  | { type: 'respawned' }
+  | { type: 'nest'; nest: NestId }

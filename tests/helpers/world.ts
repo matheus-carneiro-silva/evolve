@@ -7,7 +7,7 @@ import { createWorld } from '../../src/core/world'
 export const IDLE: Intent = { dir: { x: 0, y: 0 }, ability: false }
 export const EAST: Intent = { dir: { x: 1, y: 0 }, ability: false }
 
-/** Gota sem fartura nem criaturas, para testar uma regra de cada vez. */
+/** Gota sem fartura, para testar uma regra de cada vez. */
 export const EMPTY: MapDef = { ...GOTA, abundances: [] }
 
 export function newWorld(over: Partial<PlayerState> = {}, map: MapDef = EMPTY, seed = 1): World {

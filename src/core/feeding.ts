@@ -1,4 +1,5 @@
 import { BALANCE } from '../content/balance'
+import { SPECIES } from '../content/species'
 import { mouthPoint, mouthsOf } from './body'
 import { DT } from './clock'
 import { foodYield, levelForGrowth, radiusForLevel } from './growth'
@@ -24,13 +25,29 @@ export function gain(world: World, kind: FoodKind, foodRadius: number, events: G
   while (state.level < reached) events.push({ type: 'levelUp', level: ++state.level })
 }
 
-export function feedPlayer(world: World, events: GameEvent[]) {
+/** Jogador e presas comem as algas que tocam com a boca. */
+export function feedEveryone(world: World, events: GameEvent[]) {
   const { player, state } = world
-  world.foods = world.foods.filter((food) => {
-    if (!efficiency(state.body, food.kind) || !mouthTouches(player, state.body, food)) return true
-    gain(world, food.kind, food.radius, events)
-    return false
-  })
+  world.foodGrid.rebuild(world.foods)
+  const eaten = new Set<Food>()
+  const bite = (c: Creature, body: BodyPlan) =>
+    world.foodGrid
+      .near(mouthPoint(c, body), c.radius * BALANCE.mouthReach)
+      .filter((f) => !eaten.has(f) && efficiency(body, f.kind) > 0)
+
+  if (player.alive)
+    for (const food of bite(player, state.body)) {
+      eaten.add(food)
+      gain(world, food.kind, food.radius, events)
+    }
+  for (const c of world.npcs) {
+    if (SPECIES[c.species].diet !== 'algas' || c.mind.hunger < 0.3) continue
+    const food = bite(c, SPECIES[c.species].body)[0]
+    if (!food) continue
+    eaten.add(food)
+    c.mind.hunger = 0
+  }
+  if (eaten.size) world.foods = world.foods.filter((f) => !eaten.has(f))
 }
 
 export function resizePlayer(world: World) {
