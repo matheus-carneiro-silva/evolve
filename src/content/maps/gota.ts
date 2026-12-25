@@ -59,8 +59,8 @@ export const GOTA: MapDef = {
   cysts: [
     { id: 'estreito', at: { x: -40, y: 0 }, radius: 2.2, part: 'nadadeira' },
     { id: 'calma', at: { x: -108, y: 26 }, radius: 1.4, part: 'tromba' },
-    { id: 'fartura-1', at: { x: 58, y: 46 }, radius: 1.4, part: 'mandibula' },
-    { id: 'fartura-2', at: { x: 33, y: 22 }, radius: 1.4, part: 'jato' },
+    { id: 'fartura-1', at: { x: 58, y: 46 }, radius: 1.4, part: 'jato' },
+    { id: 'fartura-2', at: { x: 33, y: 22 }, radius: 1.4, part: 'mandibula' },
     { id: 'borda-1', at: { x: 97, y: 74 }, radius: 1.4, part: 'jato' },
     { id: 'borda-2', at: { x: 15, y: -120 }, radius: 1.4, part: 'nadadeira' },
     { id: 'pedras-1', at: { x: 95, y: -20 }, radius: 1.4, part: 'mandibula' },

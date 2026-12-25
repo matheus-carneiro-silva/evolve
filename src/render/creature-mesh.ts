@@ -1,7 +1,7 @@
 import './color-setup'
 import { BufferGeometry, Color, Float32BufferAttribute } from 'three'
 import { BALANCE } from '../content/balance'
-import { edgePoint, isPaired, STARTER_BODY } from '../core/body'
+import { edgeNormal, edgePoint, isPaired, STARTER_BODY } from '../core/body'
 import type { BodyPlan, Item, PartId, PlacedPart, Tier } from '../core/types'
 
 type V3 = [number, number, number]
@@ -177,7 +177,7 @@ function sculpt(plan: BodyPlan, detail: number, tierOf: (p: PlacedPart) => Tier,
     const edge = edgePoint(plan, angle)
     const from: V3 = [edge.x * 0.9, edge.y * 0.9, 0]
     // Direção que sai do contorno, somada ao giro escolhido.
-    const out = Math.atan2(Math.sin(angle) / b, Math.cos(angle) / a) + p.rot * side
+    const out = edgeNormal(plan, angle) + p.rot * side
     const pivot: [number, number] = [from[0], from[1]]
 
     if (p.part === 'tromba') {

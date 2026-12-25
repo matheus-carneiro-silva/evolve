@@ -3,12 +3,14 @@ import '@fontsource/baloo-2/latin-700.css'
 import './ui/style.css'
 import { runBench } from './bench'
 import { GOTA } from './content/maps/gota'
+import { TANQUE } from './content/maps/tanque'
 import { FixedClock } from './core/clock'
 import { takenCysts } from './core/cysts'
 import { itemName, newPlayer } from './core/items'
 import { step } from './core/step'
-import type { GameEvent, Intent, World } from './core/types'
-import { createWorld } from './core/world'
+import type { BodyPlan, GameEvent, Intent, World } from './core/types'
+import { createWorld, setBuild } from './core/world'
+import { openEditor } from './editor/editor'
 import { loadNative } from './platform/host'
 import { createInput } from './platform/input'
 import { createLifecycle } from './platform/lifecycle'
@@ -19,12 +21,13 @@ import { loadSettings, saveSettings } from './platform/settings'
 import { createRenderer } from './render/scene'
 import type { GameRenderer } from './render/scene'
 import { h } from './ui/dom'
+import { nextHint } from './ui/hints'
 import { createHud } from './ui/hud'
 import { createMenus } from './ui/menus'
 import type { SlotInfo } from './ui/menus'
 import { TEXT } from './ui/strings'
 
-type Screen = 'inicio' | 'jogo' | 'pausa'
+type Screen = 'inicio' | 'carregando' | 'jogo' | 'pausa' | 'editor' | 'teste'
 
 const END_HINT = 'fim-etapa-1'
 
@@ -58,6 +61,9 @@ async function start() {
   let world = freshWorld()
   let game: { slot: Slot; hints: string[] } | null = null
   let storageWarned = false
+  let editor: ReturnType<typeof openEditor> | null = null
+  /** Mundo de verdade, guardado enquanto se experimenta o corpo no tanque. */
+  let waiting: World | null = null
   const clock = new FixedClock()
   const input = createInput(canvas)
   const menus = createMenus(root, settings, {
@@ -72,7 +78,7 @@ async function start() {
       void saveSettings(kv, next)
     },
   })
-  const hud = createHud(root, pause, () => input.press())
+  const hud = createHud(root, { pause, ability: () => input.press(), evolve, endTest })
 
   function freshWorld(saved?: SaveV2): World {
     const player = saved?.player ?? newPlayer()
@@ -105,7 +111,11 @@ async function start() {
   }
 
   async function play(slot: Slot, fresh: boolean) {
-    const loaded = fresh ? null : await store.load(slot)
+    // Toques repetidos enquanto carrega não abrem o jogo de novo.
+    if (screen !== 'inicio') return
+    screen = 'carregando'
+    const loaded = fresh ? null : await store.load(slot).catch(() => null)
+    if (!fresh && !loaded) return home()
     const saved = loaded && 'data' in loaded ? loaded.data : undefined
     world = freshWorld(saved)
     game = { slot, hints: saved?.hints ?? [] }
@@ -149,6 +159,46 @@ async function start() {
     void save()
   }
 
+  function evolve() {
+    if (screen !== 'jogo' || !world.inNest || !world.player.alive) return
+    screen = 'editor'
+    input.reset()
+    hud.visible(false)
+    editor = openEditor({
+      root,
+      renderer,
+      player: world.state,
+      onTest: startTest,
+      onLeave(body) {
+        editor = null
+        setBuild(world, body)
+        hud.visible(true)
+        resume()
+        void save()
+      },
+    })
+  }
+
+  function startTest(body: BodyPlan) {
+    waiting = world
+    world = createWorld(TANQUE, { ...world.state, body }, Date.now() | 0)
+    editor!.visible(false)
+    hud.testing(true)
+    hud.visible(true)
+    input.reset()
+    screen = 'teste'
+  }
+
+  function endTest() {
+    if (screen !== 'teste') return
+    world = waiting!
+    waiting = null
+    hud.testing(false)
+    hud.visible(false)
+    editor!.visible(true)
+    screen = 'editor'
+  }
+
   function resume() {
     screen = 'jogo'
     input.reset()
@@ -184,6 +234,16 @@ async function start() {
     }
   }
 
+  /** Uma dica por vez, só uma vez em cada jogo, e nunca por cima de outro aviso. */
+  function teach() {
+    if (!game || hud.busy) return
+    const hint = nextHint(world, game.hints)
+    if (!hint) return
+    game.hints.push(hint)
+    hud.notice(TEXT.hints[hint], 6)
+    void save()
+  }
+
   /** No menu inicial, a criatura passeia sozinha atrás do texto. */
   const wander = (w: World): Intent => ({
     dir: { x: Math.cos(w.tick / 240) * 0.4, y: Math.sin(w.tick / 240) * 0.4 },
@@ -192,8 +252,11 @@ async function start() {
 
   /** Esc no computador e botão voltar no Android. Devolve se havia para onde voltar. */
   function goBack(): boolean {
-    if (screen !== 'jogo') return menus.escape()
-    pause()
+    if (screen === 'carregando') return true
+    if (screen === 'teste') endTest()
+    else if (screen === 'editor') editor!.back()
+    else if (screen === 'jogo') pause()
+    else return menus.escape()
     return true
   }
   addEventListener('keydown', (e) => {
@@ -202,7 +265,13 @@ async function start() {
   native?.onBack(() => {
     if (!goBack()) native.minimize()
   })
-  createLifecycle({ pause, resume: () => {} })
+  /** O jogo saiu da frente da pessoa. */
+  function away() {
+    editor?.interrupt()
+    endTest()
+    pause()
+  }
+  createLifecycle({ pause: away, resume: () => {} })
 
   let last = performance.now()
   let frames = 0
@@ -210,14 +279,20 @@ async function start() {
   function frame() {
     requestAnimationFrame(frame)
     const now = performance.now()
-    const { steps, alpha } = clock.advance(screen === 'pausa' ? 0 : now - last)
+    const { steps, alpha } = clock.advance(screen === 'pausa' || screen === 'editor' ? 0 : now - last)
     last = now
     for (let i = 0; i < steps; i++) {
       if (screen === 'jogo') onEvents(step(world, input.read()))
-      else step(world, wander(world))
+      else if (screen === 'teste') {
+        renderer.react(step(world, input.read()))
+        // No tanque ninguém sobe de nível.
+        world.state.growth = waiting!.state.growth
+      } else step(world, wander(world))
     }
-    renderer.draw(world, alpha, now / 1000)
-    if (screen === 'jogo') hud.update(world)
+    if (screen === 'editor') editor!.draw(now / 1000)
+    else renderer.draw(world, alpha, now / 1000)
+    if (screen === 'jogo' || screen === 'teste') hud.update(world)
+    if (screen === 'jogo') teach()
     frames++
     if (now - since > 500) {
       hud.fps(settings.showFps ? Math.round((frames * 1000) / (now - since)) : null)

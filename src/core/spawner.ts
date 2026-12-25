@@ -103,7 +103,8 @@ function addAlga(world: World, pos: Vec2) {
 }
 
 function spawnFood(world: World, view: number) {
-  const missing = BALANCE.openWaterFoods - world.foods.length
+  const share = inCalm(world, world.player.pos) ? BALANCE.calmFoodShare : 1
+  const missing = Math.round(BALANCE.openWaterFoods * share) - world.foods.length
   // No começo, enche também a área visível; depois, só fora da tela.
   const first = world.tick === 0
   const min = first ? world.player.radius * 3 : view * 1.05

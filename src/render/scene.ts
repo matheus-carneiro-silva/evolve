@@ -3,16 +3,17 @@ import { LinearSRGBColorSpace, PerspectiveCamera, PlaneGeometry, Scene, WebGLRen
 import { SPECIES } from '../content/species'
 import { visionRadius } from '../core/stats'
 import { canEngulf } from '../core/growth'
-import type { Creature, GameEvent, Npc, SpeciesId, World } from '../core/types'
+import type { Creature, GameEvent, Npc, PartId, SpeciesId, Tier, World } from '../core/types'
 import { angleDelta, clamp } from '../core/vec'
 import { Batch } from './batch'
 import { createBlock } from './block'
-import { cameraDistance, FOV, TILT, viewSize } from './camera'
+import { cameraDistance, easeZoom, FOV, TILT, viewSize } from './camera'
 import { buildCreatureGeometry } from './creature-mesh'
 import { createEditorStage } from './editor-view'
 import type { EditorView } from './editor-view'
 import { createFinds } from './finds'
 import { creatureMaterial, shadowMaterial, shared } from './materials'
+import { createPictures } from './pictures'
 import { createProps } from './props'
 import { QUALITY } from './quality'
 import type { Quality } from './quality'
@@ -24,6 +25,8 @@ export interface GameRenderer {
   drawEditor(view: EditorView, seconds: number): void
   /** Reações visuais curtas, como a mordida. */
   react(events: readonly GameEvent[]): void
+  /** Retrato de uma peça, para os botões. */
+  picture(part: PartId, tier: Tier): string
   resize(width: number, height: number, pixelRatio: number): void
   setQuality(quality: Quality): void
   setReducedMotion(on: boolean): void
@@ -43,6 +46,9 @@ export function createRenderer(canvas: HTMLCanvasElement, initial: Quality): Gam
   let screen = { width: 1, height: 1, pixelRatio: 1 }
   let stage: ReturnType<typeof build> | null = null
   let bite = 0
+  let gentle = false
+  /** Raio que a câmera enquadra agora, e quando foi calculado. */
+  let zoom = { radius: 0, at: 0 }
   let studio: ReturnType<typeof createEditorStage> | null = null
 
   function build(world: World) {
@@ -117,10 +123,14 @@ export function createRenderer(canvas: HTMLCanvasElement, initial: Quality): Gam
     camera.updateProjectionMatrix()
   }
 
+  const pictures = createPictures(gl)
+
   return {
+    picture: pictures,
     draw(world, alpha, seconds) {
       // Mundo, corpo ou qualidade novos pedem malhas novas.
       if (stage?.world !== world || stage.body !== world.state.body) {
+        if (stage?.world !== world) zoom.radius = 0
         discard()
         stage = build(world)
       }
@@ -128,8 +138,10 @@ export function createRenderer(canvas: HTMLCanvasElement, initial: Quality): Gam
       const { player } = world
       const x = mix(player.prev.x, player.pos.x, alpha)
       const y = mix(player.prev.y, player.pos.y, alpha)
-      const view = viewSize(player.radius, camera.aspect)
-      const height = cameraDistance(player.radius, camera.aspect)
+      const radius = easeZoom(zoom.radius || player.radius, player.radius, seconds - zoom.at, gentle)
+      zoom = { radius, at: seconds }
+      const view = viewSize(radius, camera.aspect)
+      const height = cameraDistance(radius, camera.aspect)
       camera.position.set(x, y - height * TILT, height)
       camera.near = height * 0.05
       camera.far = height * 8
@@ -164,7 +176,7 @@ export function createRenderer(canvas: HTMLCanvasElement, initial: Quality): Gam
     },
     react(events) {
       stage?.finds.react(events)
-      if (events.some((e) => e.type === 'ate' || e.type === 'levelUp')) bite = 1
+      if (events.some((e) => e.type === 'ate' || e.type === 'levelUp' || e.type === 'cystHit') && !gentle) bite = 1
     },
     resize,
     setQuality(next) {
@@ -175,6 +187,7 @@ export function createRenderer(canvas: HTMLCanvasElement, initial: Quality): Gam
     },
     setReducedMotion(on) {
       shared.uSway.value = on ? 0.25 : 1
+      gentle = on
     },
     stats: () => ({ calls: gl.info.render.calls, triangles: gl.info.render.triangles }),
     dispose() {

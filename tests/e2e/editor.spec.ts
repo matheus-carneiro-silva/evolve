@@ -1,0 +1,286 @@
+import { expect, test } from '@playwright/test'
+import type { Page } from '@playwright/test'
+import type { Item, PartId } from '../../src/core/types'
+import { newGame } from './helpers'
+
+test.beforeEach(({ page }) => {
+  page.on('pageerror', (e) => {
+    throw e
+  })
+})
+
+const item = (uid: number, part: PartId): Item => ({ uid, part, tier: 'comum', bonuses: [], favorite: false, keep: false })
+const ITEMS = [item(1, 'nadadeira'), item(2, 'mandibula'), item(3, 'jato'), item(4, 'jato')]
+
+async function openEditor(page: Page, items = ITEMS) {
+  await newGame(page)
+  await page.evaluate((list) => {
+    window.__evolve.world().state.items = list
+  }, items)
+  await page.getByRole('button', { name: 'Evoluir' }).click()
+  await page.getByRole('button', { name: 'Pronto' }).waitFor()
+}
+const tab = (page: Page, name: string) => page.getByRole('tab', { name }).click()
+const tray = (page: Page, name: RegExp | string) => page.locator('.ed-tray').getByRole('button', { name })
+const onBody = (page: Page, name: string) => page.locator('.ed-spots').getByRole('button', { name })
+const parts = (page: Page) =>
+  page.evaluate(() => window.__evolve.world().state.body.parts.map(({ part, item }) => ({ part, item })))
+const bar = async (page: Page, name: string) => Number(await page.getByRole('meter', { name }).getAttribute('aria-valuenow'))
+const center = async (_: Page, target: ReturnType<typeof tray>) => {
+  const b = (await target.first().boundingBox())!
+  return { x: b.x + b.width / 2, y: b.y + b.height / 2 }
+}
+/** Ponto da tela ao lado do corpo, onde uma nadadeira encaixa. */
+const beside = async (page: Page) => {
+  const b = (await page.locator('.ed-stage').boundingBox())!
+  return { x: b.x + b.width / 2 - 45, y: b.y + b.height / 2 - 40 }
+}
+
+test('Evoluir só aparece no ninho, e o mundo para enquanto se monta', async ({ page }) => {
+  await newGame(page)
+  const evolve = page.getByRole('button', { name: 'Evoluir' })
+  await expect(evolve).toBeVisible()
+  await page.evaluate(() => {
+    window.__evolve.world().player.pos = { x: -90, y: 0 }
+  })
+  await expect(evolve).toBeHidden()
+  await page.evaluate(() => {
+    window.__evolve.world().player.pos = { x: -70, y: 0 }
+  })
+  await evolve.click()
+  await page.getByRole('button', { name: 'Pronto' }).waitFor()
+  const at = await page.evaluate(() => window.__evolve.world().tick)
+  await page.waitForTimeout(500)
+  expect(await page.evaluate(() => window.__evolve.world().tick)).toBe(at)
+})
+
+test('arrastar uma nadadeira até o lado melhora o giro, e sair guarda tudo', async ({ page }) => {
+  await openEditor(page)
+  await tab(page, 'Nado')
+  const turn = await bar(page, 'Giro')
+  const from = await center(page, tray(page, /Nadadeira/))
+  const to = await beside(page)
+  await page.mouse.move(from.x, from.y)
+  await page.mouse.down()
+  await page.mouse.move(from.x, from.y - 60, { steps: 3 })
+  await page.mouse.move(to.x, to.y, { steps: 6 })
+  await page.mouse.up()
+  expect(await bar(page, 'Giro')).toBeGreaterThan(turn)
+  await expect(tray(page, /Nadadeira/)).toHaveCount(0)
+  await page.getByRole('button', { name: 'Pronto' }).click()
+  await expect(page.getByRole('button', { name: 'Pausar' })).toBeVisible()
+  expect(await parts(page)).toContainEqual({ part: 'nadadeira', item: 1 })
+  await page.waitForFunction(() => localStorage.getItem('evolve.save.1')?.includes('"part":"nadadeira","at"'))
+  await page.reload()
+  await page.getByRole('button', { name: /^Continuar/ }).click()
+  await page.getByRole('button', { name: 'Pausar' }).waitFor()
+  expect(await parts(page)).toContainEqual({ part: 'nadadeira', item: 1 })
+})
+
+test('tocar na peça, ou usar o teclado, põe no melhor lugar', async ({ page }) => {
+  await openEditor(page)
+  await tray(page, /Mandíbula/).click()
+  await expect(onBody(page, 'Mandíbula')).not.toHaveCount(0)
+  await tab(page, 'Habilidade')
+  await tray(page, /Jato/).first().focus()
+  await page.keyboard.press('Enter')
+  await expect(onBody(page, 'Jato')).not.toHaveCount(0)
+  // Só cabe uma habilidade: a nova troca de lugar com a antiga.
+  await tray(page, /Jato/).first().click()
+  await expect(tray(page, /Jato/)).toHaveCount(1)
+  await page.getByRole('button', { name: 'Pronto' }).click()
+  expect((await parts(page)).filter((p) => p.part === 'jato')).toHaveLength(1)
+})
+
+test('o cartão explica o que uma peça aberrante faz', async ({ page }) => {
+  const tromba: Item = { ...item(9, 'tromba'), tier: 'aberrante', bonuses: [{ id: 'comprida', value: 0.3 }, { id: 'sifao', value: 1 }] }
+  await openEditor(page, [tromba])
+  await tray(page, 'Tromba comprida com sifão').click()
+  await expect(page.getByText(/Carne \+70%.*Puxa a comida de perto/)).toBeVisible()
+})
+
+test('soltar fora do corpo tira a peça e a devolve para a bolsa', async ({ page }) => {
+  await openEditor(page)
+  await tray(page, /Mandíbula/).click()
+  const from = await center(page, onBody(page, 'Mandíbula'))
+  await page.mouse.move(from.x, from.y)
+  await page.mouse.down()
+  await page.mouse.move(from.x, 130, { steps: 5 })
+  const stage = (await page.locator('.ed-stage').boundingBox())!
+  await page.mouse.move(stage.x + 8, stage.y + 8, { steps: 5 })
+  await page.mouse.up()
+  await expect(onBody(page, 'Mandíbula')).toHaveCount(0)
+  await expect(tray(page, /Mandíbula/)).toHaveCount(1)
+})
+
+for (const how of ['pointercancel', 'blur', 'segundo dedo', 'girar a tela'])
+  test(`arrasto interrompido (${how}) deixa tudo como estava`, async ({ page }) => {
+    await openEditor(page)
+    await tab(page, 'Nado')
+    const from = await center(page, tray(page, /Nadadeira/))
+    const to = await beside(page)
+    const finger = (type: string, id: number, x: number, y: number) =>
+      page.evaluate(
+        ([type, id, x, y]) => {
+          const el = document.elementFromPoint(x as number, y as number) ?? document.body
+          el.dispatchEvent(
+            new PointerEvent(type as string, {
+              pointerId: id as number, pointerType: 'touch', clientX: x as number, clientY: y as number, bubbles: true, cancelable: true,
+            }),
+          )
+        },
+        [type, id, x, y] as const,
+      )
+    const turn = await bar(page, 'Giro')
+    await finger('pointerdown', 7, from.x, from.y)
+    await finger('pointermove', 7, from.x, from.y - 40)
+    await finger('pointermove', 7, to.x, to.y + 48)
+    await expect.poll(() => bar(page, 'Giro')).toBeGreaterThan(turn)
+    if (how === 'pointercancel') await finger('pointercancel', 7, to.x, to.y)
+    if (how === 'blur') await page.evaluate(() => window.dispatchEvent(new Event('blur')))
+    if (how === 'segundo dedo') await finger('pointerdown', 8, to.x + 60, to.y)
+    if (how === 'girar a tela') {
+      const turned = page.evaluate(() => new Promise<void>((done) => addEventListener('resize', () => done(), { once: true })))
+      await page.setViewportSize({ width: 780, height: 390 })
+      await turned
+    }
+    await finger('pointerup', 7, to.x, to.y)
+    expect(await bar(page, 'Giro')).toBe(turn)
+    await expect(onBody(page, 'Nadadeira')).toHaveCount(0)
+    await expect(tray(page, /Nadadeira/)).toHaveCount(1)
+  })
+
+test('sem boca não sai, explica por quê, e recarregar mantém o corpo anterior', async ({ page }) => {
+  await openEditor(page)
+  await onBody(page, 'Filtro').first().click()
+  await page.getByRole('button', { name: 'Tirar' }).click()
+  await expect(page.getByRole('button', { name: 'Pronto' })).toBeDisabled()
+  await expect(page.getByText(/precisa de uma boca/)).toBeVisible()
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('button', { name: 'Pronto' })).toBeVisible()
+  await page.reload()
+  await page.getByRole('button', { name: /^Continuar/ }).click()
+  await page.getByRole('button', { name: 'Pausar' }).waitFor()
+  expect((await parts(page)).map((p) => p.part)).toEqual(['filtro', 'olho', 'cauda'])
+})
+
+test('tamanho, giro, desfazer e refazer', async ({ page }) => {
+  await openEditor(page)
+  await tab(page, 'Nado')
+  await tray(page, /Nadadeira/).click()
+  const turn = await bar(page, 'Giro')
+  await page.getByRole('button', { name: 'Aumentar' }).click()
+  const bigger = await bar(page, 'Giro')
+  expect(bigger).toBeGreaterThan(turn)
+  await page.getByRole('button', { name: 'Girar para a direita' }).click()
+  await page.getByRole('button', { name: 'Desfazer' }).click()
+  await page.getByRole('button', { name: 'Desfazer' }).click()
+  expect(await bar(page, 'Giro')).toBe(turn)
+  await page.getByRole('button', { name: 'Refazer' }).click()
+  expect(await bar(page, 'Giro')).toBe(bigger)
+})
+
+test('a alça gira e aumenta de uma vez', async ({ page }) => {
+  await openEditor(page)
+  await tab(page, 'Nado')
+  await tray(page, /Nadadeira/).click()
+  const turn = await bar(page, 'Giro')
+  const from = await center(page, page.locator('.ed-handle'))
+  await page.mouse.move(from.x, from.y)
+  await page.mouse.down()
+  await page.mouse.move(from.x - 40, from.y - 20, { steps: 4 })
+  await page.mouse.up()
+  expect(await bar(page, 'Giro')).toBeGreaterThan(turn)
+  await page.getByRole('button', { name: 'Pronto' }).click()
+  const fin = await page.evaluate(() => window.__evolve.world().state.body.parts.find((p) => p.part === 'nadadeira')!)
+  expect(fin.scale).toBeGreaterThan(1)
+})
+
+test('cor e forma do corpo', async ({ page }) => {
+  await openEditor(page)
+  await tab(page, 'Corpo')
+  const speed = await bar(page, 'Velocidade')
+  await page.getByLabel('Comprimento').fill('1.3')
+  expect(await bar(page, 'Velocidade')).toBeGreaterThan(speed)
+  await page.getByRole('button', { name: 'Pintas' }).click()
+  await page.getByRole('button', { name: /^Cor principal/ }).nth(3).click()
+  await page.getByRole('button', { name: 'Pronto' }).click()
+  const body = await page.evaluate(() => window.__evolve.world().state.body)
+  expect(body).toMatchObject({ length: 1.3, pattern: 'pintas' })
+  expect(body.color1).not.toBe('#ff8a5c')
+})
+
+for (const size of [{ width: 390, height: 780 }, { width: 780, height: 390 }, { width: 360, height: 640 }])
+  test(`em ${size.width}×${size.height} todos os botões cabem e têm 44 px`, async ({ page }) => {
+    await openEditor(page)
+    await tray(page, /Mandíbula/).click()
+    await page.setViewportSize(size)
+    for (const name of ['Bocas', 'Corpo']) {
+      await tab(page, name)
+      const bad = await page.evaluate(() =>
+        [...document.querySelectorAll<HTMLElement>('.editor button, .editor input')].flatMap((el) => {
+          if (el.closest('.ed-tray') || !el.offsetParent) return []
+          const r = el.getBoundingClientRect()
+          const small = Math.min(r.width, r.height) < 43.5
+          const outside = r.left < -0.5 || r.top < -0.5 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5
+          return small || outside ? [`${el.getAttribute('aria-label') ?? el.textContent} ${JSON.stringify(r)}`] : []
+        }),
+      )
+      expect(bad).toEqual([])
+    }
+    const stage = (await page.locator('.ed-stage').boundingBox())!
+    expect(Math.min(stage.width, stage.height)).toBeGreaterThan(200)
+    const small = await page.evaluate(() =>
+      [...document.querySelectorAll('.ed-tray button')].filter((b) => Math.min((b as HTMLElement).offsetWidth, (b as HTMLElement).offsetHeight) < 43.5).length,
+    )
+    expect(small).toBe(0)
+  })
+
+test('Testar nada com o corpo em edição e volta com o rascunho', async ({ page }) => {
+  await openEditor(page)
+  await tab(page, 'Nado')
+  await tray(page, /Nadadeira/).click()
+  const real = await page.evaluate(() => window.__evolve.world().tick)
+  await page.getByRole('button', { name: 'Testar' }).click()
+  const back = page.getByRole('button', { name: 'Voltar ao editor' })
+  await expect(back).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Pausar' })).toBeHidden()
+  await page.waitForFunction(() => window.__evolve.world().tick > 20)
+  expect((await parts(page)).map((p) => p.part)).toContain('nadadeira')
+  await back.click()
+  await expect(onBody(page, 'Nadadeira')).not.toHaveCount(0)
+  expect(await page.evaluate(() => window.__evolve.world().tick)).toBe(real)
+  expect((await parts(page)).map((p) => p.part)).not.toContain('nadadeira')
+})
+
+test('voltar: solta a peça, depois sai', async ({ page }) => {
+  await openEditor(page)
+  await tray(page, /Mandíbula/).click()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('button', { name: 'Tirar' })).toBeHidden()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('button', { name: 'Pausar' })).toBeVisible()
+  expect((await parts(page)).map((p) => p.part)).toContain('mandibula')
+})
+
+test('dois toques rápidos em Continuar abrem um jogo só', async ({ page }) => {
+  await newGame(page)
+  await page.waitForFunction(() => localStorage.getItem('evolve.save.1'))
+  await page.reload()
+  const button = page.getByRole('button', { name: /^Continuar/ })
+  await button.waitFor()
+  const worlds = await button.evaluate(async (el: HTMLElement) => {
+    const seen = new Set<unknown>()
+    el.click()
+    el.click()
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' }))
+    for (let i = 0; i < 40; i++) {
+      await new Promise((r) => setTimeout(r, 10))
+      if (window.__evolve.screen() === 'jogo') seen.add(window.__evolve.world())
+    }
+    return seen.size
+  })
+  expect(worlds).toBe(1)
+  await expect(page.getByRole('button', { name: 'Pausar' })).toBeVisible()
+})

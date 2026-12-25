@@ -15,3 +15,7 @@ export function viewSize(radius: number, aspect: number): { w: number; h: number
 
 export const cameraDistance = (radius: number, aspect: number) =>
   viewSize(radius, aspect).h / 2 / Math.tan(((FOV / 2) * Math.PI) / 180)
+
+/** Tamanho que a câmera enquadra. Com movimento reduzido, muda aos poucos, sem tranco. */
+export const easeZoom = (now: number, target: number, seconds: number, gentle: boolean) =>
+  gentle ? now + (target - now) * (1 - Math.exp(-Math.min(seconds, 0.1) / 1.5)) : target

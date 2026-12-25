@@ -3,12 +3,15 @@ import { SPECIES } from './content/species'
 import { BALANCE } from './content/balance'
 import { FixedClock } from './core/clock'
 import { viewRadius } from './core/growth'
+import { STARTER_BODY } from './core/body'
 import { newPlayer } from './core/items'
 import { between } from './core/rng'
 import { makeNpc } from './core/spawner'
 import { step } from './core/step'
 import type { World } from './core/types'
+import type { Item } from './core/types'
 import { createWorld } from './core/world'
+import { apply, bestSpot } from './editor/actions'
 import type { Quality } from './render/quality'
 import type { GameRenderer } from './render/scene'
 import { h } from './ui/dom'
@@ -37,11 +40,20 @@ function crowd(world: World) {
     })
 }
 
+/** O corpo mais pesado que o nível 5 permite. */
+const BUILD = (['mandibula', 'tromba', 'nadadeira', 'nadadeira', 'jato'] as const).reduce(
+  ({ items, body }, part, i) => ({
+    items: [...items, { uid: i + 1, part, tier: 'aberrante' as const, bonuses: [], favorite: false, keep: false }],
+    body: apply(body, { do: 'pôr', part, item: i + 1, at: bestSpot(body, part) }),
+  }),
+  { items: [] as Item[], body: apply(STARTER_BODY, { do: 'pôr', part: 'olho', item: null, at: bestSpot(STARTER_BODY, 'olho') }) },
+)
+
 /** Cena de medição, aberta com ?cena=fartura. */
 export function runBench(root: HTMLElement, renderer: GameRenderer, start: Quality) {
   const block = GOTA.abundances[0]!
   const spot = { x: block.at.x - block.radius * 1.6, y: block.at.y }
-  const world = createWorld(GOTA, { ...newPlayer(), level: LEVEL }, 1)
+  const world = createWorld(GOTA, { ...newPlayer(), level: LEVEL, items: BUILD.items, body: BUILD.body }, 1)
   world.spawning = false
   world.protectedUntil = Number.MAX_SAFE_INTEGER
   world.player.pos = { ...spot }

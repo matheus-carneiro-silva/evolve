@@ -63,7 +63,8 @@ export function apply(body: BodyPlan, action: EditAction): BodyPlan {
   }
 }
 
-const spotPoint = (body: BodyPlan, at: Place): Vec2 =>
+/** Onde a peça está, em raios, do lado guardado. */
+export const spotPoint = (body: BodyPlan, at: Place): Vec2 =>
   at.on === 'edge'
     ? edgePoint(body, Math.abs(at.angle))
     : { x: at.x * BALANCE.bodyHalfLength * body.length, y: Math.abs(at.y) * BALANCE.bodyHalfWidth * body.width }

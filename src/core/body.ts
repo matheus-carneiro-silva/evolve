@@ -21,6 +21,10 @@ export const edgePoint = (body: BodyPlan, angle: number): Vec2 => ({
   y: Math.sin(angle) * BALANCE.bodyHalfWidth * body.width,
 })
 
+/** Direção que sai do contorno neste ângulo. */
+export const edgeNormal = (body: BodyPlan, angle: number) =>
+  Math.atan2(Math.sin(angle) / (BALANCE.bodyHalfWidth * body.width), Math.cos(angle) / (BALANCE.bodyHalfLength * body.length))
+
 /** Peças a menos de 8° do nariz ou da traseira são únicas; as outras têm par. */
 export const isPaired = ({ at }: PlacedPart) =>
   at.on === 'edge' ? Math.abs(Math.sin(at.angle)) > Math.sin((8 * Math.PI) / 180) : at.y >= 0.08

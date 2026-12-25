@@ -64,6 +64,8 @@ export const BALANCE = {
   maxFoods: 250,
   openWaterCreatures: 10,
   openWaterFoods: 45,
+  /** Parte dessa comida que há na área calma: dá para começar, mas chama para sair. */
+  calmFoodShare: 0.4,
   /** Começo tranquilo: tempo até o primeiro gigante, a cada vez que se abre o jogo. */
   giantGraceSeconds: 40,
   /** Miolo duro, que não se come, como fração do raio do bloco. */
