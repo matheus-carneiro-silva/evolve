@@ -1,5 +1,5 @@
 import { migrate } from './migrate'
-import type { SaveV1 } from './migrate'
+import type { SaveV2 } from './migrate'
 
 export type Slot = 1 | 2 | 3
 export const SLOTS: readonly Slot[] = [1, 2, 3]
@@ -13,19 +13,19 @@ export interface KeyValue {
 
 export type LoadResult =
   | { status: 'vazio' }
-  | { status: 'ok'; data: SaveV1 }
-  | { status: 'recuperado'; data: SaveV1 }
+  | { status: 'ok'; data: SaveV2 }
+  | { status: 'recuperado'; data: SaveV2 }
   | { status: 'ilegivel' }
 
 export interface SaveStore {
   load(slot: Slot): Promise<LoadResult>
-  save(slot: Slot, data: SaveV1): Promise<void>
+  save(slot: Slot, data: SaveV2): Promise<void>
   remove(slot: Slot): Promise<void>
 }
 
 export class SaveError extends Error {}
 
-function parse(text: string | null): SaveV1 | null {
+function parse(text: string | null): SaveV2 | null {
   if (text === null) return null
   try {
     return migrate(JSON.parse(text))

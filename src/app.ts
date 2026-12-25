@@ -3,15 +3,15 @@ import '@fontsource/baloo-2/latin-700.css'
 import './ui/style.css'
 import { runBench } from './bench'
 import { GOTA } from './content/maps/gota'
-import { STARTER_BODY } from './core/body'
 import { FixedClock } from './core/clock'
+import { newPlayer } from './core/items'
 import { step } from './core/step'
 import type { GameEvent, Intent, World } from './core/types'
 import { createWorld } from './core/world'
 import { loadNative } from './platform/host'
 import { createInput } from './platform/input'
 import { createLifecycle } from './platform/lifecycle'
-import type { SaveV1 } from './platform/migrate'
+import type { SaveV2 } from './platform/migrate'
 import { browserStorage, createSaveStore, SLOTS } from './platform/save'
 import type { Slot } from './platform/save'
 import { loadSettings, saveSettings } from './platform/settings'
@@ -73,8 +73,8 @@ async function start() {
   })
   const hud = createHud(root, pause)
 
-  function freshWorld(saved?: SaveV1): World {
-    const player = saved?.player ?? { body: STARTER_BODY, growth: 0, level: 1, dnaEarned: 0 }
+  function freshWorld(saved?: SaveV2): World {
+    const player = saved?.player ?? newPlayer()
     return createWorld(GOTA, player, Date.now() | 0, saved?.at.nest)
   }
 
@@ -118,12 +118,11 @@ async function start() {
   /** Devolve se o progresso ficou guardado. Avisa só na primeira de várias falhas seguidas. */
   async function save(): Promise<boolean> {
     if (!game) return true
-    const data: SaveV1 = {
-      version: 1,
+    const data: SaveV2 = {
+      version: 2,
       savedAt: Date.now(),
       player: { ...world.state },
-      unlocked: [],
-      capsules: [],
+      cysts: [],
       bosses: [],
       hints: game.hints,
       visited: [world.map.id],

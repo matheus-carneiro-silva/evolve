@@ -1,12 +1,14 @@
+import { mouthsOf } from '../core/body'
 import { levelForGrowth } from '../core/growth'
-import type { MapId, NestId, PartId, PlayerState } from '../core/types'
+import { STARTERS } from '../core/items'
+import type { BodyPlan, Item, MapId, NestId, PartId, PlacedPart, PlayerState } from '../core/types'
 
-export interface SaveV1 {
-  version: 1
+export interface SaveV2 {
+  version: 2
   savedAt: number
   player: PlayerState
-  unlocked: PartId[]
-  capsules: string[]
+  /** Cistos cuja peça já foi pega. */
+  cysts: string[]
   bosses: string[]
   hints: string[]
   visited: MapId[]
@@ -21,21 +23,106 @@ function check(ok: boolean, what: string): asserts ok {
   if (!ok) throw new Error(`Salvamento inválido: ${what}`)
 }
 
-const amount = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0
+const within = (v: unknown, min: number, max: number): v is number =>
+  typeof v === 'number' && v >= min && v <= max
+const amount = (v: unknown): v is number => within(v, 0, Number.MAX_VALUE)
+const isUid = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) >= 0
+const isTexts = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === 'string')
+const unique = (list: unknown[]) => new Set(list).size === list.length
+
+const KNOWN: Record<PartId, true> = {
+  filtro: true,
+  mandibula: true,
+  tromba: true,
+  olho: true,
+  cauda: true,
+  nadadeira: true,
+}
+const isPart = (v: unknown): v is PartId => typeof v === 'string' && Object.hasOwn(KNOWN, v)
+const isColor = (v: unknown) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v)
+
+function isPlace(at: unknown): boolean {
+  if (!isDict(at)) return false
+  if (at.on === 'edge') return within(at.angle, -3.15, 3.15)
+  return at.on === 'back' && within(at.x, -1, 1) && within(at.y, -1, 1)
+}
+
+/** Confere tudo o que o jogo lê do corpo, menos os itens. */
+function checkBody(body: unknown): asserts body is BodyPlan {
+  check(isDict(body) && within(body.length, 0.8, 1.3) && within(body.width, 0.8, 1.3), 'forma do corpo')
+  check(isColor(body.color1) && isColor(body.color2), 'cores')
+  check(['listras', 'pintas', 'liso'].includes(body.pattern as string), 'padrão')
+  const { parts } = body
+  check(Array.isArray(parts), 'peças')
+  for (const p of parts as unknown[])
+    check(
+      isDict(p) && isUid(p.uid) && isPart(p.part) && isPlace(p.at) && within(p.rot, -0.8, 0.8) && within(p.scale, 0.7, 1.4),
+      'peça',
+    )
+  check(unique((parts as PlacedPart[]).map((p) => p.uid)), 'peças repetidas')
+  check(mouthsOf(body as unknown as BodyPlan).length > 0, 'boca')
+}
+
+function checkItems(items: unknown, body: BodyPlan): asserts items is Item[] {
+  check(Array.isArray(items), 'itens')
+  for (const i of items as unknown[]) {
+    check(isDict(i) && isUid(i.uid) && isPart(i.part), 'item')
+    check(['comum', 'mutante', 'aberrante'].includes(i.tier as string), 'tipo do item')
+    check(typeof i.favorite === 'boolean' && typeof i.keep === 'boolean', 'marcas do item')
+    check(
+      Array.isArray(i.bonuses) &&
+        i.bonuses.every((b: unknown) => isDict(b) && typeof b.id === 'string' && Number.isFinite(b.value)),
+      'bônus',
+    )
+  }
+  const owned = items as Item[]
+  check(unique(owned.map((i) => i.uid)), 'itens repetidos')
+  for (const p of body.parts)
+    check(
+      p.item === null ? STARTERS.includes(p.part) : owned.some((i) => i.uid === p.item && i.part === p.part),
+      'item da peça',
+    )
+  check(unique(body.parts.flatMap((p) => (p.item === null ? [] : [p.item]))), 'item usado duas vezes')
+}
+
+/** Etapa 1: tromba e nadadeira faziam parte do corpo. Agora são encontradas, então viram itens da pessoa. */
+function fromV1(player: Dict): Dict {
+  checkBody(player.body)
+  const items: Item[] = []
+  const parts = player.body.parts.map((p) => {
+    if (STARTERS.includes(p.part)) return { ...p, item: null }
+    const uid = items.length + 1
+    items.push({ uid, part: p.part, tier: 'comum', bonuses: [], favorite: false, keep: false })
+    return { ...p, item: uid }
+  })
+  return { ...player, body: { ...player.body, parts }, items, tree: [], dryStreak: 0 }
+}
 
 /** Confere e converte qualquer salvamento conhecido para o formato atual. Lança se não reconhecer. */
-export function migrate(raw: unknown): SaveV1 {
-  check(isDict(raw) && raw.version === 1, 'versão desconhecida')
-  const { player, at } = raw
-  check(isDict(player) && amount(player.growth) && amount(player.dnaEarned), 'jogador')
-  const level = player.level
-  check(typeof level === 'number' && Number.isInteger(level) && level >= 1 && level <= 10, 'nível')
-  check(isDict(player.body) && Array.isArray(player.body.parts) && player.body.parts.length > 0, 'corpo')
+export function migrate(raw: unknown): SaveV2 {
+  check(isDict(raw) && (raw.version === 1 || raw.version === 2), 'versão desconhecida')
+  check(isDict(raw.player), 'jogador')
+  const player = raw.version === 1 ? fromV1(raw.player) : raw.player
+  const cysts = raw.version === 1 ? [] : raw.cysts
+  const { body, items, tree, growth, level, dnaEarned, dryStreak } = player
+  check(amount(growth) && amount(dnaEarned) && isUid(dryStreak), 'progresso')
+  check(Number.isInteger(level) && within(level, 1, 10), 'nível')
+  checkBody(body)
+  checkItems(items, body)
+  const { at, bosses, hints, visited, savedAt } = raw
   check(isDict(at) && typeof at.map === 'string' && typeof at.nest === 'string', 'lugar')
-  for (const list of ['unlocked', 'capsules', 'bosses', 'hints', 'visited'])
-    check(Array.isArray(raw[list]), list)
-  check(amount(raw.savedAt), 'data')
-  // Se os limiares mudarem numa atualização, vale o que for melhor para quem joga.
-  const fair = Math.max(level, levelForGrowth(player.growth))
-  return { ...raw, player: { ...player, level: fair } } as unknown as SaveV1
+  check(isTexts(tree) && isTexts(cysts) && isTexts(bosses) && isTexts(hints) && isTexts(visited), 'listas')
+  check(amount(savedAt), 'data')
+  return {
+    version: 2,
+    savedAt,
+    // Se os limiares mudarem numa atualização, vale o que for melhor para quem joga.
+    player: { body, items, tree, growth, level: Math.max(level, levelForGrowth(growth)), dnaEarned, dryStreak },
+    cysts,
+    bosses,
+    hints,
+    visited: visited as MapId[],
+    at: { map: at.map as MapId, nest: at.nest },
+    finished: raw.finished === true,
+  }
 }

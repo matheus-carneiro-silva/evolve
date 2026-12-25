@@ -1,9 +1,9 @@
 import { GOTA } from './content/maps/gota'
 import { SPECIES } from './content/species'
 import { BALANCE } from './content/balance'
-import { STARTER_BODY } from './core/body'
 import { FixedClock } from './core/clock'
 import { viewRadius } from './core/growth'
+import { newPlayer } from './core/items'
 import { between } from './core/rng'
 import { makeNpc } from './core/spawner'
 import { step } from './core/step'
@@ -41,7 +41,7 @@ function crowd(world: World) {
 export function runBench(root: HTMLElement, renderer: GameRenderer, start: Quality) {
   const block = GOTA.abundances[0]!
   const spot = { x: block.at.x - block.radius * 1.6, y: block.at.y }
-  const world = createWorld(GOTA, { body: STARTER_BODY, growth: 0, level: LEVEL, dnaEarned: 0 }, 1)
+  const world = createWorld(GOTA, { ...newPlayer(), level: LEVEL }, 1)
   world.spawning = false
   world.protectedUntil = Number.MAX_SAFE_INTEGER
   world.player.pos = { ...spot }

@@ -48,7 +48,7 @@ test('o corpo tem volume e as normais apontam para fora dele', () => {
 
 test('uma peça de lado aparece espelhada; no nariz, uma só vez', () => {
   const only = (part: 'nadadeira' | 'cauda', angle: number) => {
-    const parts = [{ uid: 1, part, at: { on: 'edge', angle }, rot: 0, scale: 1 } as const]
+    const parts = [{ uid: 1, part, at: { on: 'edge', angle }, rot: 0, scale: 1, item: null } as const]
     const bare = buildCreatureGeometry({ ...STARTER_BODY, parts: [] }, 1).getAttribute('position').count
     return read(buildCreatureGeometry({ ...STARTER_BODY, parts }, 1), 'position').slice(bare)
   }

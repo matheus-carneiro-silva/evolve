@@ -15,6 +15,22 @@ export interface PlacedPart {
   at: { on: 'edge'; angle: number } | { on: 'back'; x: number; y: number }
   rot: number
   scale: number
+  /** Item da pessoa usado aqui, ou null para peça inicial ou de espécie. */
+  item: number | null
+}
+
+export type Tier = 'comum' | 'mutante' | 'aberrante'
+export type BonusId = string
+
+/** Uma peça encontrada, com as suas variações. */
+export interface Item {
+  uid: number
+  part: PartId
+  tier: Tier
+  bonuses: { id: BonusId; value: number }[]
+  favorite: boolean
+  /** Nunca pode ser desfeita. */
+  keep: boolean
 }
 
 export interface BodyPlan {
@@ -51,9 +67,14 @@ export interface MapDef {
 
 export interface PlayerState {
   body: BodyPlan
+  items: Item[]
+  /** Passivas compradas. */
+  tree: string[]
   growth: number
   level: number
   dnaEarned: number
+  /** Vitórias seguidas sem achar peça. */
+  dryStreak: number
 }
 
 export interface Rng {
