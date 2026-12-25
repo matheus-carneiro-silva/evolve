@@ -10,7 +10,9 @@ const launchOptions = {
 
 export default defineConfig({
   testDir: 'tests/e2e',
-  timeout: 45_000,
+  timeout: 90_000,
+  // Sem placa de vídeo, como no GitHub, cada quadro pode levar quase um segundo.
+  expect: { timeout: 20_000 },
   workers: 4,
   use: { baseURL: 'http://localhost:4199', trace: 'off', launchOptions },
   webServer: {
