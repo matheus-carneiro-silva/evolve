@@ -80,7 +80,7 @@ export const creatureMaterial = () =>
         gl_Position = projectionMatrix * viewMatrix * world;
       }`,
     fragmentShader: /* glsl */ `
-      varying vec3 vColor, vAccent, vNormal, vWorld, vLocal; varying float vSkin, vMenace;
+      varying vec3 vColor, vAccent, vNormal, vWorld, vLocal; varying float vSkin, vMenace; uniform float uTime;
       ${FOG}
       ${LIGHT}
       float spots(vec2 p) {
@@ -95,9 +95,11 @@ export const creatureMaterial = () =>
       void main() {
         vec3 n = normalize(vNormal), view = normalize(cameraPosition - vWorld);
         float mark = 0.0;
-        if (vSkin > 1.5) mark = spots(vLocal.xy * 3.4);
+        float vein = abs(sin(vLocal.x * 9.0 + sin(vLocal.y * 11.0) * 1.3));
+        if (vSkin > 2.5) mark = smoothstep(0.42, 0.1, vein) * (0.55 + 0.45 * sin(uTime * 3.0 + vLocal.x * 4.0));
+        else if (vSkin > 1.5) mark = spots(vLocal.xy * 3.4);
         else if (vSkin > 0.5) mark = smoothstep(-0.12, 0.12, sin(vLocal.x * 8.0 + cos(vLocal.y * 4.5) * 0.9));
-        mark *= smoothstep(-0.05, 0.25, vLocal.z);
+        if (vSkin < 2.5) mark *= smoothstep(-0.05, 0.25, vLocal.z);
         vec3 col = wet(mix(vColor, vAccent, mark), n, view, 1.0);
         float rim = smoothstep(0.62, 0.3, dot(n, view));
         col = mix(col, vec3(0.05, 0.03, 0.09), rim * vMenace * 0.92);
@@ -105,9 +107,10 @@ export const creatureMaterial = () =>
       }`,
   })
 
-/** Algas, pedras, plantas e formas do fundo: esferas moles. Só a comida tem listras. */
-export const blobMaterial = (gloss: number, stripes: number) =>
+/** Algas, plantas e formas do fundo: esferas moles. Só a comida tem listras; `rough` faz pedra com limo. */
+export const blobMaterial = (gloss: number, stripes: number, rough = false) =>
   new ShaderMaterial({
+    defines: rough ? { ROUGH: 1 } : {},
     uniforms: { ...shared, uGloss: { value: gloss }, uStripes: { value: stripes } },
     vertexShader: /* glsl */ `
       attribute vec3 tint; attribute vec3 tint2; attribute float phase;
@@ -115,10 +118,16 @@ export const blobMaterial = (gloss: number, stripes: number) =>
       varying vec3 vA, vB, vNormal, vWorld, vLocal;
       void main() {
         vec3 p = position;
+        #ifdef ROUGH
+        p *= 1.0 + 0.05 * sin(position.x * 5.0 + phase) * sin(position.y * 6.0 - phase);
+        #else
         p *= 1.0 + 0.06 * sin(uTime * 1.7 + phase + position.y * 4.0) * uSway;
+        #endif
         mat4 m = modelMatrix * instanceMatrix;
         vec4 world = m * vec4(p, 1.0);
+        #ifndef ROUGH
         world.xy += vec2(sin(uTime * 0.5 + phase), cos(uTime * 0.43 + phase)) * 0.05 * uSway;
+        #endif
         vWorld = world.xyz; vLocal = position; vA = tint; vB = tint2;
         vNormal = mat3(m) * (normal / vec3(dot(m[0], m[0]), dot(m[1], m[1]), dot(m[2], m[2])));
         gl_Position = projectionMatrix * viewMatrix * world;
@@ -129,6 +138,15 @@ export const blobMaterial = (gloss: number, stripes: number) =>
       ${LIGHT}
       void main() {
         float band = smoothstep(-0.15, 0.15, sin(vLocal.y * 7.0 + sin(vLocal.x * 5.0)));
+        #ifdef ROUGH
+        vec2 q = vWorld.xy * 0.9;
+        vec2 dent = vec2(sin(q.x * 2.1 + sin(q.y * 1.7) * 1.6), sin(q.y * 2.4 + sin(q.x * 1.9) * 1.5));
+        float moss = smoothstep(0.35, 1.1, sin(q.x * 0.8 + sin(q.y * 1.3)) + sin(q.y * 0.9 + sin(q.x * 0.7) * 1.4));
+        vec3 rock = mix(mix(vA, vB, 0.5 + 0.28 * dent.x * dent.y), vec3(0.36, 0.56, 0.33), moss * 0.7);
+        vec3 bumpy = normalize(normalize(vNormal) + vec3(dent * 0.22, 0.0));
+        gl_FragColor = vec4(murk(wet(rock, bumpy, normalize(cameraPosition - vWorld), uGloss), vWorld), 1.0);
+        return;
+        #endif
         vec3 col = wet(mix(vA, vB, mix(0.25 + 0.35 * vLocal.y, band * 0.6, uStripes)), normalize(vNormal), normalize(cameraPosition - vWorld), uGloss);
         gl_FragColor = vec4(murk(col, vWorld), 1.0);
       }`,
@@ -172,6 +190,41 @@ export const blockMaterial = (map: Texture, reach: number, cell: number) =>
         vec3 base = mix(mix(skin, pulp, bitten), vec3(0.36, 0.38, 0.27), uDry * 0.85);
         vec3 col = wet(base, n, normalize(cameraPosition - vWorld), 0.55 * (1.0 - uDry));
         gl_FragColor = vec4(murk(col, vWorld), 1.0);
+      }`,
+  })
+
+/** Bolha translúcida: cistos, que racham a cada golpe, e a espuma do jato. */
+export const bubbleMaterial = () =>
+  new ShaderMaterial({
+    uniforms: shared,
+    transparent: true,
+    depthWrite: false,
+    vertexShader: /* glsl */ `
+      attribute vec3 bubble;  // rachado de 0 a 1, opacidade, fase
+      uniform float uTime, uSway;
+      varying vec3 vNormal, vWorld, vLocal, vBubble;
+      void main() {
+        vec3 p = position * (1.0 + 0.03 * sin(uTime * 1.9 + bubble.z + position.x * 3.0) * uSway);
+        mat4 m = modelMatrix * instanceMatrix;
+        vec4 world = m * vec4(p, 1.0);
+        vWorld = world.xyz; vLocal = position; vBubble = bubble;
+        vNormal = mat3(m) * normal;
+        gl_Position = projectionMatrix * viewMatrix * world;
+      }`,
+    fragmentShader: /* glsl */ `
+      varying vec3 vNormal, vWorld, vLocal, vBubble;
+      ${FOG}
+      void main() {
+        vec3 n = normalize(vNormal), view = normalize(cameraPosition - vWorld);
+        float rim = pow(1.0 - max(dot(n, view), 0.0), 2.0);
+        float shine = pow(max(dot(n, normalize(normalize(vec3(-0.5, 0.62, 0.78)) + view)), 0.0), 60.0);
+        vec2 q = vLocal.xy * 3.2 + vBubble.z;
+        float line = abs(sin(q.x * 1.7 + sin(q.y * 2.3) * 1.2) + sin(q.y * 1.9 + sin(q.x * 2.9)) * 0.8);
+        float crack = vBubble.x > 0.0 ? smoothstep(0.05 + 0.16 * vBubble.x, 0.0, line) : 0.0;
+        vec3 col = mix(vec3(0.62, 0.93, 0.9), vec3(1.0), rim + shine);
+        col = mix(col, vec3(1.0, 0.97, 0.82), crack);
+        float alpha = clamp(0.16 + rim * 0.7 + shine + crack * 0.85, 0.0, 1.0) * vBubble.y;
+        gl_FragColor = vec4(murk(col, vWorld), alpha);
       }`,
   })
 

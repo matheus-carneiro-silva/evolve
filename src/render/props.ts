@@ -35,6 +35,7 @@ export function createProps(map: MapDef, quality: QualitySettings) {
   const dust = blobBatch(soft, quality.dust, 5)
   const food = blobBatch(shiny, 250, quality.foodSegments)
   const scenery = blobBatch(soft, 160, quality.scenerySegments)
+  const rocks = blobBatch(blobMaterial(0.12, 0, true), 48, quality.scenerySegments)
   const born = new Map<number, number>()
 
   const wrap = (unit: number, center: number, span: number) => {
@@ -56,9 +57,12 @@ export function createProps(map: MapDef, quality: QualitySettings) {
       const s = 4 + nextFloat(ring) * 5
       put(Math.cos(a) * r, Math.sin(a) * r, -1.5, a, s, s * 0.8, s * 0.7, ROCK, i)
     }
+    rocks.begin()
     map.rocks.forEach(({ at, radius }, i) => {
-      put(at.x, at.y, -1.5, i * 1.9, radius * 1.05, radius, radius * 0.55, ROCK, i)
+      if (Math.hypot(at.x - center.x, at.y - center.y) < view * 1.3 + radius)
+        rocks.add(at.x, at.y, -1.5, i * 1.9, radius * 1.08, radius * 1.04, radius * 0.5, { ...ROCK, phase: [i] })
     })
+    rocks.end()
     for (const nest of map.nests) {
       const petals = 22
       for (let i = 0; i < petals; i++) {
@@ -73,7 +77,7 @@ export function createProps(map: MapDef, quality: QualitySettings) {
   }
 
   return {
-    meshes: [deep.mesh, scenery.mesh, food.mesh, dust.mesh],
+    meshes: [deep.mesh, scenery.mesh, rocks.mesh, food.mesh, dust.mesh],
     draw(world: World, center: { x: number; y: number }, view: number, now: number) {
       deep.begin()
       for (const b of deepAt) {
@@ -113,7 +117,7 @@ export function createProps(map: MapDef, quality: QualitySettings) {
       drawScenery(center, view)
     },
     dispose() {
-      for (const b of [deep, dust, food, scenery]) b.dispose()
+      for (const b of [deep, dust, food, scenery, rocks]) b.dispose()
     },
   }
 }

@@ -5,6 +5,7 @@ test.each([
   ['src/core/a.ts', "import * as T from 'three'"],
   ['src/core/a.ts', 'const x = Math.random()'],
   ['src/core/a.ts', 'const x = Date.now()'],
+  ['src/editor/snap.ts', "import { h } from '../ui/dom'"],
   ['src/core/a.ts', 'document.title = "x"'],
   ['src/core/a.ts', "import { draw } from '../render/scene'"],
   ['src/content/a.ts', "import { step } from '../core/step'"],

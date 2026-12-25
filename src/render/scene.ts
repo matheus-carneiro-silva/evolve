@@ -9,6 +9,9 @@ import { Batch } from './batch'
 import { createBlock } from './block'
 import { cameraDistance, FOV, TILT, viewSize } from './camera'
 import { buildCreatureGeometry } from './creature-mesh'
+import { createEditorStage } from './editor-view'
+import type { EditorView } from './editor-view'
+import { createFinds } from './finds'
 import { creatureMaterial, shadowMaterial, shared } from './materials'
 import { createProps } from './props'
 import { QUALITY } from './quality'
@@ -17,6 +20,8 @@ import { createWater } from './water'
 
 export interface GameRenderer {
   draw(world: World, alpha: number, seconds: number): void
+  /** A tela de montar a criatura, no lugar do mundo. */
+  drawEditor(view: EditorView, seconds: number): void
   /** Reações visuais curtas, como a mordida. */
   react(events: readonly GameEvent[]): void
   resize(width: number, height: number, pixelRatio: number): void
@@ -38,15 +43,17 @@ export function createRenderer(canvas: HTMLCanvasElement, initial: Quality): Gam
   let screen = { width: 1, height: 1, pixelRatio: 1 }
   let stage: ReturnType<typeof build> | null = null
   let bite = 0
+  let studio: ReturnType<typeof createEditorStage> | null = null
 
   function build(world: World) {
     const settings = QUALITY[quality]
     const scene = new Scene()
     const water = createWater(settings.caustics)
     const props = createProps(world.map, settings)
+    const finds = createFinds(world, settings)
     const blocks = world.map.abundances.map((a) => createBlock(a, settings.blockSegments))
     const skin = creatureMaterial()
-    const player = new Batch(buildCreatureGeometry(world.state.body, settings.playerDetail), skin, 1, MOOD)
+    const player = new Batch(buildCreatureGeometry(world.state.body, settings.playerDetail, world.state.items), skin, 1, MOOD)
     const species = new Map<SpeciesId, Batch>(
       Object.values(SPECIES).map((s) => [
         s.id,
@@ -55,19 +62,21 @@ export function createRenderer(canvas: HTMLCanvasElement, initial: Quality): Gam
     )
     const shadows = new Batch(new PlaneGeometry(1, 1), shadowMaterial(), 64, {})
     shadows.mesh.renderOrder = -1
-    scene.add(water, ...props.meshes, ...blocks.map((b) => b.mesh), shadows.mesh, player.mesh, ...[...species.values()].map((b) => b.mesh))
+    scene.add(water, ...props.meshes, ...finds.meshes, ...blocks.map((b) => b.mesh), shadows.mesh, player.mesh, ...[...species.values()].map((b) => b.mesh))
     return {
       world,
       body: world.state.body,
       scene,
       water,
       props,
+      finds,
       blocks,
       player,
       species,
       shadows,
       dispose() {
         props.dispose()
+        finds.dispose()
         for (const b of blocks) b.dispose()
         for (const b of [player, shadows, ...species.values()]) b.dispose()
         water.geometry.dispose()
@@ -79,6 +88,8 @@ export function createRenderer(canvas: HTMLCanvasElement, initial: Quality): Gam
   function discard() {
     stage?.dispose()
     stage = null
+    studio?.dispose()
+    studio = null
   }
 
   function addCreature(s: NonNullable<typeof stage>, c: Creature, alpha: number, scale: number, batch: Batch) {
@@ -143,9 +154,16 @@ export function createRenderer(canvas: HTMLCanvasElement, initial: Quality): Gam
         s.shadows.add(at.x + 1.2, at.y - 1.5, -3, 0, radius * 3.1, radius * 3.1, 1)
       s.shadows.end()
       s.props.draw(world, { x, y }, Math.hypot(view.w, view.h) / 2, seconds)
+      s.finds.draw({ x, y }, Math.hypot(view.w, view.h) / 2, seconds)
       gl.render(s.scene, camera)
     },
+    drawEditor(view, seconds) {
+      studio ??= createEditorStage(QUALITY[quality])
+      studio.draw(view, camera, screen, seconds)
+      gl.render(studio.scene, camera)
+    },
     react(events) {
+      stage?.finds.react(events)
       if (events.some((e) => e.type === 'ate' || e.type === 'levelUp')) bite = 1
     },
     resize,

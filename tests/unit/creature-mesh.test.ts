@@ -2,8 +2,8 @@ import type { BufferGeometry } from 'three'
 import { expect, test } from 'vitest'
 import { SPECIES } from '../../src/content/species'
 import { STARTER_BODY } from '../../src/core/body'
-import type { BodyPlan } from '../../src/core/types'
-import { buildCreatureGeometry } from '../../src/render/creature-mesh'
+import type { BodyPlan, Item, PartId, Tier } from '../../src/core/types'
+import { buildCreatureGeometry, buildPartGeometry } from '../../src/render/creature-mesh'
 
 const read = (g: BufferGeometry, name: string) => {
   const a = g.getAttribute(name)
@@ -63,4 +63,31 @@ test('uma peça de lado aparece espelhada; no nariz, uma só vez', () => {
 test('menos detalhe pesa bem menos', () => {
   const tris = (d: number) => buildCreatureGeometry(STARTER_BODY, d).getIndex()!.count / 3
   expect(tris(0.5)).toBeLessThan(tris(1) * 0.4)
+})
+
+test('nove peças com jato: malha válida e dentro do limite', () => {
+  const kinds: PartId[] = ['tromba', 'mandibula', 'olho', 'olho', 'cauda', 'cauda', 'nadadeira', 'nadadeira', 'jato']
+  const parts = kinds.map((part, uid) => ({ uid, part, at: { on: 'edge', angle: 0.3 * (uid + 1) }, rot: 0, scale: 1.4, item: null }) as const)
+  const g = buildCreatureGeometry({ ...STARTER_BODY, parts }, 1)
+  expect(Array.from(g.getAttribute('position').array).every(Number.isFinite)).toBe(true)
+  expect(g.getIndex()!.count / 3).toBeLessThanOrEqual(9000)
+})
+
+test('cada tipo de peça tem aparência própria', () => {
+  const look = (tier: Tier) => {
+    const item: Item = { uid: 1, part: 'nadadeira', tier, bonuses: [], favorite: false, keep: false }
+    const g = buildPartGeometry('nadadeira', item.tier, 1)
+    return JSON.stringify([Array.from(g.getAttribute('color').array), Array.from(g.getAttribute('skin').array)])
+  }
+  expect(new Set(['comum', 'mutante', 'aberrante'].map((t) => look(t as Tier))).size).toBe(3)
+})
+
+test('peça avulsa fica centrada, para girar no lugar', () => {
+  for (const part of ['nadadeira', 'mandibula', 'tromba', 'jato'] as const) {
+    const p = read(buildPartGeometry(part, 'comum', 1), 'position')
+    for (const axis of [0, 1]) {
+      const values = p.map((v) => v[axis]!)
+      expect(Math.max(...values) + Math.min(...values)).toBeCloseTo(0, 3)
+    }
+  }
 })

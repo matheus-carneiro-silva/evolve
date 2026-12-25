@@ -1,14 +1,16 @@
 import './color-setup'
 import { BufferGeometry, Color, Float32BufferAttribute } from 'three'
 import { BALANCE } from '../content/balance'
-import { edgePoint, isPaired } from '../core/body'
-import type { BodyPlan, PlacedPart } from '../core/types'
+import { edgePoint, isPaired, STARTER_BODY } from '../core/body'
+import type { BodyPlan, Item, PartId, PlacedPart, Tier } from '../core/types'
 
 type V3 = [number, number, number]
 
 /** Como cada vértice se mexe no shader. */
 export const MOTION = { rigid: 0, tail: 1, fin: 2, jaw: 3, pupil: 4 } as const
-const SKIN = { liso: 0, listras: 1, pintas: 2 } as const
+const SKIN = { liso: 0, listras: 1, pintas: 2, veios: 3 } as const
+const TIP = new Color('#f6ffd8')
+const VEIN = '#ff5ad1'
 const HEIGHT = 0.55
 
 interface Look {
@@ -32,6 +34,8 @@ class Sculptor {
     skin: [] as number[],
   }
   private index: number[] = []
+  /** Tipo da peça que está sendo esculpida. */
+  tier: Tier = 'comum'
 
   constructor(private readonly detail: number) {}
 
@@ -41,20 +45,27 @@ class Sculptor {
     const dv = Math.max(5, Math.round(nv * this.detail))
     const base = this.data.position.length / 3
     const color = new Color(look.color)
-    const accent = new Color(look.accent ?? look.color)
+    const odd = this.tier === 'aberrante'
+    const accent = new Color(odd ? VEIN : (look.accent ?? look.color))
+    const skin = odd ? SKIN.veios : (look.skin ?? 0)
     const flip = facing(f) < 0
-    for (let i = 0; i <= du; i++)
+    for (let i = 0; i <= du; i++) {
+      // A mutante clareia até a ponta.
+      const light = this.tier === 'mutante' ? Math.min(1, Math.max(0, (i / du - 0.4) * 2.2)) : 0
+      const tint = color.clone().lerp(TIP, light)
+      const tint2 = accent.clone().lerp(TIP, light)
       for (let j = 0; j <= dv; j++) {
         const u = Math.min(0.998, Math.max(0.002, i / du))
         const n = normalAt(f, u, j / dv)
         const amount = typeof look.amount === 'function' ? look.amount(u) : (look.amount ?? 0)
         this.data.position.push(...f(u, j / dv))
         this.data.normal.push(...(flip ? n.map((x) => -x) : n))
-        this.data.color.push(color.r, color.g, color.b)
-        this.data.accent.push(accent.r, accent.g, accent.b)
+        this.data.color.push(tint.r, tint.g, tint.b)
+        this.data.accent.push(tint2.r, tint2.g, tint2.b)
         this.data.motion.push(look.motion ?? MOTION.rigid, amount, ...(look.pivot ?? [0, 0]))
-        this.data.skin.push(look.skin ?? 0)
+        this.data.skin.push(skin)
       }
+    }
     for (let i = 0; i < du; i++)
       for (let j = 0; j < dv; j++) {
         const a = base + i * (dv + 1) + j
@@ -117,13 +128,29 @@ const sphere =
 
 const dome = (u: number) => Math.sqrt(Math.max(0, 1 - (2 * u - 1) ** 2))
 
-export function buildCreatureGeometry(plan: BodyPlan, detail: number): BufferGeometry {
+export const buildCreatureGeometry = (plan: BodyPlan, detail: number, items: readonly Item[] = []) =>
+  sculpt(plan, detail, (p) => items.find((i) => i.uid === p.item)?.tier ?? 'comum', true)
+
+/** Uma peça avulsa, centrada na origem e apontando para +x. */
+export function buildPartGeometry(part: PartId, tier: Tier, detail: number): BufferGeometry {
+  const parts: PlacedPart[] = [{ uid: 1, part, at: { on: 'edge', angle: 0 }, rot: 0, scale: 1, item: null }]
+  const g = sculpt({ ...STARTER_BODY, parts }, detail, () => tier, false)
+  g.computeBoundingBox()
+  const { min, max } = g.boundingBox!
+  const [x, y] = [(min.x + max.x) / 2, (min.y + max.y) / 2]
+  g.translate(-x, -y, 0)
+  const motion = g.getAttribute('motion')
+  for (let i = 0; i < motion.count; i++) motion.setZ(i, motion.getZ(i) - x).setW(i, motion.getW(i) - y)
+  return g
+}
+
+function sculpt(plan: BodyPlan, detail: number, tierOf: (p: PlacedPart) => Tier, withBody: boolean): BufferGeometry {
   const s = new Sculptor(detail)
   const a = BALANCE.bodyHalfLength * plan.length
   const b = BALANCE.bodyHalfWidth * plan.width
   const back = (x: number, y: number) => HEIGHT * Math.sqrt(Math.max(0, 1 - x * x - y * y))
 
-  s.add(
+  if (withBody) s.add(
     (u, v) => {
       const x = -Math.cos(u * Math.PI)
       const r = Math.sin(u * Math.PI) * (1 + 0.16 * x)
@@ -133,7 +160,10 @@ export function buildCreatureGeometry(plan: BodyPlan, detail: number): BufferGeo
     18,
     { color: plan.color1, accent: plan.color2, skin: SKIN[plan.pattern] },
   )
-  for (const part of plan.parts) for (const side of isPaired(part) ? [1, -1] : [1]) addPart(part, side)
+  for (const part of plan.parts) {
+    s.tier = tierOf(part)
+    for (const side of isPaired(part) ? [1, -1] : [1]) addPart(part, side)
+  }
   return s.build()
 
   function addPart(p: PlacedPart, side: number) {
@@ -191,7 +221,16 @@ export function buildCreatureGeometry(plan: BodyPlan, detail: number): BufferGeo
         amount: side,
         pivot,
       })
-    }
+    } else if (p.part === 'jato') {
+      // Um sifão: bojo que estreita e abre de novo na saída.
+      s.add(spindle(from, out, 0.62 * k, (u) => (0.2 * dome(Math.min(1, u * 1.15)) + 0.13 * u ** 3) * k * Math.min(1, (1 - u) * 16)), 14, 11, {
+        color: '#3f7fd6',
+        accent: '#bfe6ff',
+        skin: SKIN.listras,
+      })
+      const tip = 0.6 * k
+      s.add(sphere([from[0] + Math.cos(out) * tip, from[1] + Math.sin(out) * tip, 0.03], 0.1 * k), 5, 8, { color: '#16284a' })
+    } else if (p.part === 'olho') addEye([edge.x, edge.y, 0.12], k)
   }
 
   function addEye(at: V3, k: number) {
