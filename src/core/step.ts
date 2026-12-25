@@ -7,6 +7,7 @@ import { resolveContacts } from './contact'
 import { updateCysts } from './cysts'
 import { feedEveryone, resizePlayer } from './feeding'
 import { baseSpeed, radiusForLevel } from './growth'
+import { updateMate } from './mate'
 import { sanitizeDir, swim } from './movement'
 import { updateNests } from './nest'
 import { collideRocks } from './rocks'
@@ -24,13 +25,14 @@ export function step(world: World, intent: Intent): GameEvent[] {
     c.prev = { ...c.pos }
     c.prevAngle = c.angle
   }
+  const dancing = updateMate(world, intent.mate === true, events)
   if (player.alive) {
     const { speed, turn, rules } = world.stats
     const top = baseSpeed(player.radius) * speed
-    if (useAbility(world, intent.ability, events)) {
+    if (useAbility(world, intent.ability && !dancing, events)) {
       const ahead = { x: Math.cos(player.angle), y: Math.sin(player.angle) }
       swim(player, ahead, { maxSpeed: top * BALANCE.jetSpeed, turn }, map.radius)
-    } else swim(player, sanitizeDir(intent.dir), { maxSpeed: top, turn, glides: rules.has('planar') }, map.radius)
+    } else swim(player, dancing ? { x: 0, y: 0 } : sanitizeDir(intent.dir), { maxSpeed: top, turn, glides: rules.has('planar') }, map.radius)
   }
   const pace = baseSpeed(radiusForLevel(world.state.level))
   for (const c of world.npcs) {

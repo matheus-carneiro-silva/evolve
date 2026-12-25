@@ -1,6 +1,11 @@
 import type { Intent, Vec2 } from '../core/types'
 import { clamp } from '../core/vec'
 
+/** O joystick: raio do aro e folga no meio, em pixels. */
+const STICK = 56
+const STICK_DEAD = 8
+const STICK_MARGIN = STICK + 8
+/** O mesmo para o mouse, a partir do centro da tela. */
 const DEAD_ZONE = 24
 const FULL_SPEED = 110
 
@@ -15,6 +20,12 @@ const KEYS: Record<string, Vec2> = {
   KeyS: { x: 0, y: -1 },
 }
 
+/** Onde desenhar o joystick, em pixels da tela. */
+export interface Stick {
+  base: Vec2
+  knob: Vec2
+}
+
 export interface Input {
   /** Intenção deste momento. A habilidade é entregue uma vez por toque. */
   read(): Intent
@@ -24,20 +35,47 @@ export interface Input {
   dispose(): void
 }
 
-/** Dedo, mouse e teclado viram uma direção de nado. */
-export function createInput(el: HTMLElement, win: Window = window): Input {
+/** Direção, com força de 0 na folga do meio a 1 na distância `full`. */
+function aim(p: Vec2, dead: number, full: number): Vec2 {
+  const far = Math.hypot(p.x, p.y)
+  const power = clamp((far - dead) / (full - dead), 0, 1)
+  return power === 0 ? { x: 0, y: 0 } : { x: (p.x / far) * power, y: (p.y / far) * power }
+}
+
+/** Joystick, mouse e teclado viram uma direção de nado. */
+export function createInput(el: HTMLElement, win: Window = window, onStick: (stick: Stick | null) => void = () => {}): Input {
   const pressed = new Set<string>()
   let steering: number | null = null
   let point: Vec2 | null = null
+  let stick: Stick | null = null
   let ability = false
 
   const follow = (e: PointerEvent) => {
     const r = el.getBoundingClientRect()
     point = { x: e.clientX - r.left - r.width / 2, y: r.top + r.height / 2 - e.clientY }
   }
+  const hold = (next: Stick | null) => {
+    stick = next
+    onStick(next)
+  }
+  /** O aro nasce debaixo do dedo, mas com espaço para puxar até a borda. */
+  const grab = (e: PointerEvent) => {
+    const r = el.getBoundingClientRect()
+    const inside = (v: number, from: number, size: number) => clamp(v, from + STICK_MARGIN, from + size - STICK_MARGIN)
+    const base = { x: inside(e.clientX, r.left, r.width), y: inside(e.clientY, r.top, r.height) }
+    hold({ base, knob: base })
+    pull(e)
+  }
+  const pull = (e: PointerEvent) => {
+    const { base } = stick!
+    const [dx, dy] = [e.clientX - base.x, e.clientY - base.y]
+    const fit = Math.min(1, STICK / (Math.hypot(dx, dy) || 1))
+    hold({ base, knob: { x: base.x + dx * fit, y: base.y + dy * fit } })
+  }
   const stop = () => {
     steering = null
     point = null
+    if (stick) hold(null)
   }
 
   const down = (e: PointerEvent) => {
@@ -46,11 +84,13 @@ export function createInput(el: HTMLElement, win: Window = window): Input {
       if (e.button === 0) ability = true
     } else if (steering === null) {
       steering = e.pointerId
-      follow(e)
+      point = null
+      grab(e)
     } else ability = true
   }
   const move = (e: PointerEvent) => {
-    if (e.pointerType === 'mouse' || e.pointerId === steering) follow(e)
+    if (e.pointerType === 'mouse') follow(e)
+    else if (e.pointerId === steering) pull(e)
   }
   const up = (e: PointerEvent) => {
     if (e.pointerType !== 'mouse' && e.pointerId === steering) stop()
@@ -99,10 +139,8 @@ export function createInput(el: HTMLElement, win: Window = window): Input {
     }
     const keys = Math.hypot(x, y)
     if (keys > 0) return { x: x / keys, y: y / keys }
-    if (!point) return { x: 0, y: 0 }
-    const far = Math.hypot(point.x, point.y)
-    const power = clamp((far - DEAD_ZONE) / (FULL_SPEED - DEAD_ZONE), 0, 1)
-    return power === 0 ? { x: 0, y: 0 } : { x: (point.x / far) * power, y: (point.y / far) * power }
+    if (stick) return aim({ x: stick.knob.x - stick.base.x, y: stick.base.y - stick.knob.y }, STICK_DEAD, STICK)
+    return point ? aim(point, DEAD_ZONE, FULL_SPEED) : { x: 0, y: 0 }
   }
 
   return {

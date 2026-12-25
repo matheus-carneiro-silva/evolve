@@ -65,7 +65,9 @@ async function start() {
   /** Mundo de verdade, guardado enquanto se experimenta o corpo no tanque. */
   let waiting: World | null = null
   const clock = new FixedClock()
-  const input = createInput(canvas)
+  const input = createInput(canvas, window, (stick) => hud.stick(stick))
+  /** Pediu um par, e o próximo passo leva o pedido. */
+  let calling = false
   const menus = createMenus(root, settings, {
     play: (slot, fresh) => void play(slot, fresh),
     resume,
@@ -78,7 +80,7 @@ async function start() {
       void saveSettings(kv, next)
     },
   })
-  const hud = createHud(root, { pause, ability: () => input.press(), evolve, endTest })
+  const hud = createHud(root, { pause, ability: () => input.press(), mate: call, endTest })
 
   function freshWorld(saved?: SaveV2): World {
     const player = saved?.player ?? newPlayer()
@@ -159,8 +161,17 @@ async function start() {
     void save()
   }
 
+  function call() {
+    if (screen === 'jogo') calling = true
+  }
+  function readIntent(): Intent {
+    const mate = calling
+    calling = false
+    return { ...input.read(), mate }
+  }
+
+  /** O encontro terminou: hora de montar a próxima geração. */
   function evolve() {
-    if (screen !== 'jogo' || !world.inNest || !world.player.alive) return
     screen = 'editor'
     input.reset()
     hud.hush()
@@ -203,6 +214,7 @@ async function start() {
 
   function resume() {
     screen = 'jogo'
+    calling = false
     input.reset()
     menus.hide()
   }
@@ -222,6 +234,7 @@ async function start() {
     renderer.react(events)
     for (const e of events) {
       if (e.type === 'levelUp' || e.type === 'nest') void save()
+      if (e.type === 'mated') evolve()
       if (e.type === 'itemFound') {
         void save()
         hud.notice(TEXT.found(itemName(e.item)))
@@ -263,6 +276,7 @@ async function start() {
   }
   addEventListener('keydown', (e) => {
     if (e.code === 'Escape') goBack()
+    if (e.code === 'KeyE' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) call()
   })
   native?.onBack(() => {
     if (!goBack()) native.minimize()
@@ -283,8 +297,9 @@ async function start() {
     const now = performance.now()
     const { steps, alpha } = clock.advance(screen === 'pausa' || screen === 'editor' ? 0 : now - last)
     last = now
-    for (let i = 0; i < steps; i++) {
-      if (screen === 'jogo') onEvents(step(world, input.read()))
+    // O encontro pode abrir o editor no meio dos passos deste quadro.
+    for (let i = 0; i < steps && screen !== 'editor'; i++) {
+      if (screen === 'jogo') onEvents(step(world, readIntent()))
       else if (screen === 'teste') {
         renderer.react(step(world, input.read()))
         // No tanque ninguém sobe de nível.

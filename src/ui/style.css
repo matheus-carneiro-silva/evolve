@@ -109,9 +109,6 @@ button.quiet {
 }
 
 .ability {
-  position: absolute;
-  right: calc(24px + env(safe-area-inset-right));
-  bottom: calc(28px + env(safe-area-inset-bottom));
   width: 72px;
   height: 72px;
   padding: 0;
@@ -129,17 +126,71 @@ button.quiet {
   opacity: 0.7;
 }
 
-.evolve {
+.actions {
   position: absolute;
-  left: 50%;
+  right: calc(24px + env(safe-area-inset-right));
   bottom: calc(28px + env(safe-area-inset-bottom));
-  transform: translateX(-50%);
-  min-width: 150px;
-  font-size: 20px;
-  pointer-events: auto;
+  display: grid;
+  gap: 16px;
 }
-.evolve:active {
-  transform: translateX(-50%) scale(0.97);
+.mate {
+  width: 72px;
+  height: 72px;
+  padding: 0;
+  border-radius: 50%;
+  pointer-events: auto;
+  touch-action: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23e8396f' d='M12 21C5 15.500 2 12 2 8a5 5 0 0 1 10-1.500A5 5 0 0 1 22 8c0 4-3 7.500-10 13z'/%3E%3C/svg%3E") 50% 54% / 38px no-repeat, var(--foam);
+}
+.mate:disabled {
+  opacity: 0.6;
+}
+.mate.coming {
+  opacity: 1;
+  animation: beat 0.6s ease-in-out infinite alternate;
+}
+@keyframes beat {
+  to {
+    transform: scale(1.12);
+  }
+}
+
+/* O joystick descansa no canto; com o dedo na tela, o aro nasce debaixo dele. */
+.stick {
+  display: none;
+  position: absolute;
+  left: calc(80px + env(safe-area-inset-left));
+  bottom: calc(84px + env(safe-area-inset-bottom));
+  width: 0;
+  height: 0;
+  opacity: 0.45;
+}
+@media (pointer: coarse) {
+  .stick {
+    display: block;
+  }
+}
+.stick.on {
+  display: block;
+  left: 0;
+  top: 0;
+  bottom: auto;
+  opacity: 0.85;
+}
+.stick::before,
+.stick i {
+  content: '';
+  position: absolute;
+  border-radius: 50%;
+}
+.stick::before {
+  inset: -56px;
+  border: 3px solid var(--foam);
+  background: #04343a55;
+}
+.stick i {
+  inset: -25px;
+  background: var(--foam);
 }
 .hud > button {
   pointer-events: auto;
@@ -453,7 +504,8 @@ button.quiet {
   z-index: 3;
   position: fixed;
   left: 50%;
-  bottom: calc(112px + env(safe-area-inset-bottom));
+  /* Acima do joystick e dos botões. */
+  bottom: calc(212px + env(safe-area-inset-bottom));
   transform: translate(-50%, 30px);
   width: max-content;
   max-width: calc(100% - 32px);
@@ -470,6 +522,13 @@ button.quiet {
 .notice.on {
   opacity: 1;
   transform: translate(-50%, 0);
+}
+@media (max-height: 500px) {
+  /* Deitado, ele cabe entre o joystick e os botões. */
+  .notice {
+    bottom: calc(20px + env(safe-area-inset-bottom));
+    max-width: calc(100% - 340px);
+  }
 }
 .menu:not([hidden]) ~ .notice {
   bottom: auto;
@@ -492,6 +551,7 @@ button.quiet {
 }
 @media (prefers-reduced-motion: reduce) {
   * {
+    animation: none !important;
     transition: none !important;
   }
 }

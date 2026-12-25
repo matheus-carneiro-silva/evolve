@@ -34,12 +34,10 @@ test('o cisto fechado explica como abrir; aberto, não', () => {
   expect(nextHint(w, ['nadar', 'comer'])).toBeNull()
 })
 
-test('no ninho com peça guardada, mostra onde usar', () => {
-  const w = world([jet])
-  expect(nextHint(w, ['nadar', 'comer'])).toBeNull()
-  w.inNest = 'n1'
-  expect(nextHint(w, [])).toBe('ninho')
-  expect(nextHint(w, ['ninho', 'nadar', 'comer'])).toBeNull()
+test('com peça guardada, ensina a chamar um par, em qualquer lugar', () => {
+  expect(nextHint(world([jet]), [])).toBe('par')
+  expect(nextHint(world([jet]), ['par', 'nadar', 'comer'])).toBeNull()
+  expect(nextHint(world(), ['nadar', 'comer'])).toBeNull()
 })
 
 test('com o jato no corpo, ensina a usar', () => {

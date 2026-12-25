@@ -59,7 +59,7 @@ export function createRenderer(canvas: HTMLCanvasElement, initial: Quality): Gam
     const finds = createFinds(world, settings)
     const blocks = world.map.abundances.map((a) => createBlock(a, settings.blockSegments))
     const skin = creatureMaterial()
-    const player = new Batch(buildCreatureGeometry(world.state.body, settings.playerDetail, world.state.items), skin, 1, MOOD)
+    const player = new Batch(buildCreatureGeometry(world.state.body, settings.playerDetail, world.state.items), skin, 2, MOOD)
     const species = new Map<SpeciesId, Batch>(
       Object.values(SPECIES).map((s) => [
         s.id,
@@ -104,7 +104,7 @@ export function createRenderer(canvas: HTMLCanvasElement, initial: Quality): Gam
     const y = mix(c.prev.y, c.pos.y, alpha)
     const angle = c.prevAngle + angleDelta(c.prevAngle, c.angle) * alpha
     const size = c.radius * scale
-    const menace = c !== player && canEngulf(c.radius, player.radius) && SPECIES[(c as Npc).species].diet === 'carne'
+    const menace = c.species !== 'player' && canEngulf(c.radius, player.radius) && SPECIES[(c as Npc).species].diet === 'carne'
     // Quem ameaça encara o jogador; os outros olham para onde vão.
     const gaze = menace ? Math.atan2(player.pos.y - y, player.pos.x - x) - angle : 0
     const pace = clamp(Math.hypot(c.vel.x, c.vel.y) / (6 * c.radius), 0, 1)
@@ -157,6 +157,7 @@ export function createRenderer(canvas: HTMLCanvasElement, initial: Quality): Gam
       s.player.begin()
       bite *= 0.86
       if (player.alive) addCreature(s, player, alpha, 1 + bite * 0.16, s.player)
+      if (world.mate) addCreature(s, world.mate.body, alpha, 1, s.player)
       s.player.end()
       for (const batch of s.species.values()) batch.begin()
       for (const c of world.npcs) addCreature(s, c, alpha, 1, s.species.get(c.species)!)

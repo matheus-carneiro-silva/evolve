@@ -18,14 +18,15 @@ const useful = (world: World) => {
   })
 }
 
-/** No ninho, põe tudo o que achou de novo. */
+/** Depois do encontro, põe tudo o que achou de novo. */
 export function evolveBot(world: World) {
-  if (!world.inNest || !world.player.alive) return
   for (let next = useful(world)[0]; next; next = useful(world)[0]) setBuild(world, next)
 }
 
-/** Joga como alguém distraído: vai à comida mais próxima que enxerga, abre o que acha e foge do gigante. */
-export function botIntent(world: World): Intent {
+/** Joga como alguém distraído: vai à comida mais próxima que enxerga, abre o que acha, foge do gigante e chama um par quando tem peça nova. */
+export const botIntent = (world: World): Intent => ({ ...steer(world), mate: useful(world).length > 0 })
+
+function steer(world: World): Intent {
   const { player, stats, map } = world
   const toward = (p: Vec2, sign = 1): Intent => {
     const d = dist(p, player.pos) || 1
@@ -42,9 +43,6 @@ export function botIntent(world: World): Intent {
   const here = (p: Vec2) => inCalm(world, p) === calm
   const nearest = <T extends { at: Vec2 }>(list: T[]) =>
     list.filter((t) => here(t.at)).sort((a, b) => dist(a.at, player.pos) - dist(b.at, player.pos))[0]
-
-  const nest = nearest(map.nests)
-  if (nest && useful(world).length) return toward(nest.at)
 
   const sight = viewRadius(world.state.level) * 0.8
   const cyst = nearest(map.cysts.filter((c) => PARTS[c.part].group !== 'habilidade' && !world.cysts.find((s) => s.id === c.id)!.open))

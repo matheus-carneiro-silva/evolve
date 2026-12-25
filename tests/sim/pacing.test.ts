@@ -13,7 +13,6 @@ function play(seed: number) {
   const reached: number[] = []
   let [deaths, out, evolved, hungry, longest] = [0, Infinity, Infinity, 0, 0]
   while (reached.length < 4 && w.tick < 30 * 3600) {
-    evolveBot(w)
     if (evolved === Infinity && w.stats.eats.carne) evolved = w.tick / 3600
     const intent = botIntent(w)
     const sight = viewRadius(w.state.level)
@@ -24,6 +23,7 @@ function play(seed: number) {
       for (const e of step(w, intent)) {
         if (e.type === 'levelUp') reached.push(w.tick / 3600)
         if (e.type === 'playerDied') deaths++
+        if (e.type === 'mated') evolveBot(w)
         if (e.type === 'cystOpened' && e.cyst === 'estreito') out = w.tick / 3600
       }
   }

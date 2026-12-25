@@ -197,6 +197,16 @@ export interface AbundanceState {
   awayFor: number
 }
 
+/** Outro da mesma espécie, que vem quando é chamado. */
+export interface Mate {
+  body: Creature
+  phase: 'vindo' | 'danca'
+  /** Passo em que a fase começou. */
+  since: number
+  /** Lado do jogador em que a dança começou. */
+  from: number
+}
+
 export type Npc = Creature & { species: SpeciesId; mind: Mind }
 
 export interface SpeciesDef {
@@ -227,6 +237,9 @@ export interface World {
   nextId: Id
   player: Creature
   npcs: Npc[]
+  mate: Mate | null
+  /** Passo a partir do qual dá para chamar outro par. */
+  mateReadyAt: number
   /** Passos em que a habilidade fica pronta de novo e em que o efeito acaba. */
   ability: { readyAt: number; until: number }
   state: PlayerState
@@ -253,6 +266,8 @@ export interface World {
 export interface Intent {
   dir: Vec2
   ability: boolean
+  /** Chama um par. */
+  mate?: boolean
 }
 
 export type GameEvent =
@@ -264,5 +279,6 @@ export type GameEvent =
   | { type: 'itemFound'; item: Item }
   | { type: 'bagFull' }
   | { type: 'abilityUsed'; part: PartId }
+  | { type: 'mated' }
   | { type: 'respawned' }
   | { type: 'nest'; nest: NestId }

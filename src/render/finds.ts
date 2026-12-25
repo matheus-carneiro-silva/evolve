@@ -1,4 +1,6 @@
-import { SphereGeometry } from 'three'
+import { ExtrudeGeometry, Shape, SphereGeometry } from 'three'
+import { BALANCE } from '../content/balance'
+import { STEPS_PER_SECOND } from '../core/clock'
 import { nextFloat } from '../core/rng'
 import type { GameEvent, PartId, World } from '../core/types'
 import { Batch, blobBatch, rgb } from './batch'
@@ -18,7 +20,17 @@ interface Fizz {
   born: number
 }
 
-/** O que há para achar: cistos com a peça dentro, peças soltas e a espuma do jato. */
+const PINK = { tint: rgb('#ff5f8f'), tint2: rgb('#ff9ab8'), phase: [0] }
+
+function heartGeometry() {
+  const s = new Shape()
+  s.moveTo(0, -1)
+  s.bezierCurveTo(-1.6, 0.1, -1, 1.15, 0, 0.5)
+  s.bezierCurveTo(1, 1.15, 1.6, 0.1, 0, -1)
+  return new ExtrudeGeometry(s, { depth: 0.15, bevelThickness: 0.2, bevelSize: 0.15, bevelSegments: 2, curveSegments: 8 })
+}
+
+/** O que há para achar: cistos com a peça dentro, peças soltas, a espuma do jato e os corações da dança. */
 export function createFinds(world: World, quality: QualitySettings) {
   const skin = creatureMaterial()
   const parts = new Map<PartId, Batch>(
@@ -30,6 +42,9 @@ export function createFinds(world: World, quality: QualitySettings) {
   const bubbles = new Batch(new SphereGeometry(1, quality.scenerySegments, quality.scenerySegments), bubbleMaterial(), 48, { bubble: 3 })
   bubbles.mesh.renderOrder = 2
   const glow = blobBatch(blobMaterial(1, 0), 24, 6)
+  const hearts = new Batch(heartGeometry(), blobMaterial(1, 0), 8, { tint: 3, tint2: 3, phase: 1 })
+  hearts.mesh.renderOrder = 3
+  const all = [...parts.values(), glow, bubbles, hearts]
   const rng = { state: 9 }
   let fizz: Fizz[] = []
   let now = 0
@@ -45,7 +60,7 @@ export function createFinds(world: World, quality: QualitySettings) {
   }
 
   return {
-    meshes: [...parts.values(), glow, bubbles].map((b) => b.mesh),
+    meshes: all.map((b) => b.mesh),
     react(events: readonly GameEvent[]) {
       const { player } = world
       for (const e of events) {
@@ -60,7 +75,7 @@ export function createFinds(world: World, quality: QualitySettings) {
     draw(center: { x: number; y: number }, view: number, seconds: number) {
       now = seconds
       const near = (p: { x: number; y: number }) => Math.hypot(p.x - center.x, p.y - center.y) < view * 1.4
-      for (const b of [...parts.values(), glow, bubbles]) b.begin()
+      for (const b of all) b.begin()
       const still = { mood: [0, 0, 0], look: [0, 0] }
       world.map.cysts.forEach((c, i) => {
         const state = world.cysts[i]!
@@ -85,10 +100,23 @@ export function createFinds(world: World, quality: QualitySettings) {
         const s = f.size * (0.6 + t)
         bubbles.add(f.x + f.vx * glide, f.y + f.vy * glide, 0.1, 0, s, s, s, { bubble: [0, 1 - t / LIFE, f.size * 90] })
       }
-      for (const b of [...parts.values(), glow, bubbles]) b.end()
+      const { mate, player } = world
+      if (mate?.phase === 'danca') {
+        const t = (world.tick - mate.since) / STEPS_PER_SECOND
+        const x = (mate.body.pos.x + player.pos.x) / 2
+        const y = (mate.body.pos.y + player.pos.y) / 2
+        for (let k = 0; k < 6; k++) {
+          // Um atrás do outro; todos somem antes de o editor abrir.
+          const age = (t - 0.4 - k * 0.22) / (BALANCE.danceSeconds - 1.5)
+          if (age <= 0 || age >= 1) continue
+          const size = player.radius * 0.42 * Math.sin(Math.PI * age ** 0.6)
+          hearts.add(x + player.radius * Math.sin(k * 2.4 + t * 2) * 1.1, y + player.radius * (0.4 + age * 3), player.radius * 2, Math.sin(k + t * 4) * 0.25, size, size, size, PINK)
+        }
+      }
+      for (const b of all) b.end()
     },
     dispose() {
-      for (const b of [...parts.values(), glow, bubbles]) b.dispose()
+      for (const b of all) b.dispose()
     },
   }
 }

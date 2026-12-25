@@ -17,6 +17,17 @@ export const newGame = async (page: Page) => {
 export const player = (page: Page) => page.evaluate(() => ({ ...window.__evolve.world().player.pos }))
 export const tick = (page: Page) => page.evaluate(() => window.__evolve.world().tick)
 
+/** Chama um par e pula a espera, até o editor abrir. */
+export async function mate(page: Page) {
+  await page.getByRole('button', { name: 'Acasalar' }).click()
+  await page.waitForFunction(() => window.__evolve.world().mate)
+  await page.evaluate(() => {
+    const m = window.__evolve.world().mate
+    if (m) Object.assign(m, { phase: 'danca', since: -9999 })
+  })
+  await page.getByRole('button', { name: 'Pronto' }).waitFor()
+}
+
 /** Segura o ponteiro à direita da tela até a criatura andar `far` para lá. Não depende da velocidade da máquina. */
 export async function swimRight(page: Page, far = 1) {
   const { width, height } = page.viewportSize()!

@@ -37,6 +37,8 @@ export function createWorld(map: MapDef, player: PlayerState, seed: number, nest
     state: { ...player },
     stats: deriveStats(player),
     npcs: [],
+    mate: null,
+    mateReadyAt: 0,
     ability: { readyAt: 0, until: 0 },
     foods: [],
     abundances: map.abundances.map(newBlock),

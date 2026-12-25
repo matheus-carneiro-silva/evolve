@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import type { Item, PartId } from '../../src/core/types'
-import { newGame } from './helpers'
+import { mate, newGame } from './helpers'
 
 test.beforeEach(({ page }) => {
   page.on('pageerror', (e) => {
@@ -17,8 +17,7 @@ async function openEditor(page: Page, items = ITEMS) {
   await page.evaluate((list) => {
     window.__evolve.world().state.items = list
   }, items)
-  await page.getByRole('button', { name: 'Evoluir' }).click()
-  await page.getByRole('button', { name: 'Pronto' }).waitFor()
+  await mate(page)
 }
 const tab = (page: Page, name: string) => page.getByRole('tab', { name }).click()
 const tray = (page: Page, name: RegExp | string) => page.locator('.ed-tray').getByRole('button', { name })
@@ -36,22 +35,34 @@ const beside = async (page: Page) => {
   return { x: b.x + b.width / 2 - 45, y: b.y + b.height / 2 - 40 }
 }
 
-test('Evoluir só aparece no ninho, e o mundo para enquanto se monta', async ({ page }) => {
+test('longe do ninho, chamar um par abre o editor, e o mundo para enquanto se monta', async ({ page }) => {
   await newGame(page)
-  const evolve = page.getByRole('button', { name: 'Evoluir' })
-  await expect(evolve).toBeVisible()
   await page.evaluate(() => {
     window.__evolve.world().player.pos = { x: -90, y: 0 }
   })
-  await expect(evolve).toBeHidden()
-  await page.evaluate(() => {
-    window.__evolve.world().player.pos = { x: -70, y: 0 }
-  })
-  await evolve.click()
-  await page.getByRole('button', { name: 'Pronto' }).waitFor()
+  const call = page.getByRole('button', { name: 'Acasalar' })
+  await call.click()
+  await expect(call).toBeDisabled()
+  // Sem atalho: o par nada até aqui, dança, e só então o editor abre.
+  await page.waitForFunction(() => window.__evolve.world().mate?.phase === 'danca', null, { timeout: 40_000 })
+  await page.getByRole('button', { name: 'Pronto' }).waitFor({ timeout: 40_000 })
+  await expect(call).toBeHidden()
   const at = await page.evaluate(() => window.__evolve.world().tick)
   await page.waitForTimeout(500)
   expect(await page.evaluate(() => window.__evolve.world().tick)).toBe(at)
+  await page.getByRole('button', { name: 'Pronto' }).click()
+  await expect(call).toBeEnabled()
+})
+
+test('pausar no meio do encontro não abre o editor por cima da pausa', async ({ page }) => {
+  await newGame(page)
+  await page.keyboard.press('e')
+  await page.waitForFunction(() => window.__evolve.world().mate)
+  await page.keyboard.press('Escape')
+  await page.waitForTimeout(800)
+  expect(await page.evaluate(() => window.__evolve.screen())).toBe('pausa')
+  await page.getByRole('button', { name: 'Continuar nadando' }).click()
+  await page.getByRole('button', { name: 'Pronto' }).waitFor({ timeout: 60_000 })
 })
 
 test('arrastar uma nadadeira até o lado melhora o giro, e sair guarda tudo', async ({ page }) => {
@@ -313,14 +324,13 @@ test('com o dedo, puxar a peça para longe ainda a tira', async ({ page }) => {
   await expect(onBody(page, 'Cauda')).toHaveCount(0)
 })
 
-test('a dica do ninho some ao abrir o editor', async ({ page }) => {
+test('a dica do par some ao abrir o editor', async ({ page }) => {
   await newGame(page)
   await page.evaluate((list) => {
     window.__evolve.world().state.items = list
   }, ITEMS)
-  await expect(page.locator('.notice.on')).toContainText('Toque em Evoluir', { timeout: 30_000 })
-  await page.getByRole('button', { name: 'Evoluir' }).click()
-  await page.getByRole('button', { name: 'Pronto' }).waitFor()
+  await expect(page.locator('.notice.on')).toContainText('chamar um par', { timeout: 30_000 })
+  await mate(page)
   await expect(page.locator('.notice.on')).toHaveCount(0, { timeout: 1000 })
 })
 

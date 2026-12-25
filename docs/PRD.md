@@ -40,7 +40,7 @@ A inspiração é o estágio de célula do Spore. Lá ele é uma introdução cu
 ```
 explorar, comer, lutar ──→ achar peças ──→ ver o que falta para usá-las
    ↑                                                  ↓
-testar o corpo novo ←── montar no ninho ←── gastar DNA na árvore
+testar o corpo novo ←── chamar um par e montar ←── gastar DNA na árvore
 ```
 
 | Você faz | Ganha | Serve para |
@@ -109,7 +109,8 @@ A dieta vem das bocas instaladas, não de um menu. Dá para mudar quando quiser.
 
 ## 6. Editor
 
-- Acessado nos **ninhos**: a Gota tem 2 e a Poça tem 3 **(P)**. O jogo pausa enquanto você edita.
+- Acessado por **acasalamento**, de qualquer lugar: um botão de coração chama outro da sua espécie, que vem nadando, dá uma volta em você e encosta o nariz. Aí o editor abre, e o jogo pausa enquanto você edita. Até ele chegar, os perigos continuam; na dança, ninguém te engole.
+- Os **ninhos** não são mais necessários para editar. Eles servem para renascer, se proteger e voltar a ambientes já visitados: a Gota tem 2 e a Poça tem 3 **(P)**.
 - O editor mostra a criatura **vista de cima, como no jogo**. Bocas, espinhos, nadadeiras e caudas encaixam no contorno; olhos, placas e antenas encaixam no contorno ou nas costas. Não há peças na barriga.
 - Arrasta-se a peça da bandeja até o corpo. A **simetria é automática**: colocar de um lado espelha no outro.
 - Peças podem ser movidas, giradas e aumentadas dentro de limites.
@@ -200,7 +201,7 @@ Uma forma simples de vida não tem força nem inteligência. As três caracterí
 
 ## 7. Árvore genética
 
-Inspirada na árvore de passivas do Path of Exile. O editor define **o que você tem**; a árvore define **como aquilo funciona**. Abre nos ninhos, junto do editor.
+Inspirada na árvore de passivas do Path of Exile. O editor define **o que você tem**; a árvore define **como aquilo funciona**. Abre junto do editor.
 
 - Começa no centro e se abre em **três regiões**, uma por característica. Só se compra um nó ligado a outro já comprado.
 - **Cerca de 60 nós na primeira versão (P)**, com DNA para uns 25 a 30 até a cena final. Não dá para ter tudo.
@@ -212,7 +213,7 @@ Inspirada na árvore de passivas do Path of Exile. O editor define **o que você
 | Mutação | 4 | muda uma regra, com um preço | **Fotossíntese:** cura na luz, mas não come carne. **Casca viva:** placas valem o dobro, mas sem jato |
 
 - **Preço:** cada passiva custa mais que a anterior. Notáveis e mutações têm um custo extra. **(P)**
-- **Desfazer devolve todo o DNA**, em qualquer ninho. Se uma peça em uso perder o requisito, o editor avisa e pede a troca antes de sair; ela nunca some.
+- **Desfazer devolve todo o DNA**, sempre que o editor abrir. Se uma peça em uso perder o requisito, o editor avisa e pede a troca antes de sair; ela nunca some.
 - **No celular:** arrastar e aproximar com dois dedos. Tocar num nó distante mostra o caminho e o custo total antes de comprar.
 - A árvore começa a aparecer depois da primeira peça com requisito, para não assustar no começo **(P)**.
 
@@ -226,8 +227,9 @@ Você volta ao último ninho visitado, com peças, DNA, árvore e tamanho intact
 
 | | Toque | Computador |
 |---|---|---|
-| Nadar | Arrastar o dedo em qualquer lugar | Mouse, setas ou WASD |
+| Nadar | Joystick na tela, que nasce onde o dedo encostar | Mouse, setas ou WASD |
 | Habilidade | Botão no canto inferior direito | Espaço ou clique |
+| Acasalar e evoluir | Botão de coração, acima da habilidade | E, ou clique no coração |
 | Pausa | Botão no canto superior | Esc |
 
 Comer e morder são automáticos ao encostar a boca. No celular, funciona em pé e deitado.

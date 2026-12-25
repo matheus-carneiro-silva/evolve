@@ -95,6 +95,15 @@ export const BALANCE = {
   restSeconds: 5,
   respawnSeconds: 1.2,
   protectionSeconds: 3,
+  /** Par: tamanho e velocidade em relação ao jogador, e descanso até poder chamar outro. */
+  mateSize: 0.9,
+  mateSpeed: 1.8,
+  mateRestSeconds: 3,
+  /** Dança: duração total e da volta, distância em corpos encostados e giro, em radianos por segundo. */
+  danceSeconds: 2.6,
+  lapSeconds: 1.6,
+  danceRing: 1.3,
+  danceTurn: 9,
   /** Velocidade com que o ninho empurra caçadores para fora. */
   nestPush: 9,
   /** Alcance da boca em volta do ponto dela, em raios. */

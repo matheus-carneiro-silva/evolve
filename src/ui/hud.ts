@@ -1,26 +1,34 @@
 import { BALANCE } from '../content/balance'
 import { STEPS_PER_SECOND } from '../core/clock'
+import { canCall } from '../core/mate'
 import type { World } from '../core/types'
 import { h } from './dom'
+import { createJoystick } from './joystick'
 import { TEXT } from './strings'
 
-export function createHud(root: HTMLElement, on: { pause(): void; ability(): void; evolve(): void; endTest(): void }) {
+/** Responde ao encostar, e não ao soltar, mesmo com outro dedo na tela; o clique fica para o teclado. */
+function instant(button: HTMLButtonElement, act: () => void) {
+  button.onpointerdown = (e) => {
+    e.preventDefault()
+    act()
+  }
+  button.onclick = (e) => {
+    if (e.detail === 0) act()
+  }
+}
+
+export function createHud(root: HTMLElement, on: { pause(): void; ability(): void; mate(): void; endTest(): void }) {
   const level = h('strong')
   const bar = h('i')
   const dna = h('span')
   const fps = h('span', { className: 'fps', hidden: true })
   const pause = h('button', { type: 'button', className: 'pause', ariaLabel: TEXT.pause, onclick: on.pause })
-  const evolve = h('button', { type: 'button', className: 'evolve main', hidden: true, onclick: on.evolve }, TEXT.evolve)
+  const mate = h('button', { type: 'button', className: 'mate', ariaLabel: TEXT.mate })
+  instant(mate, on.mate)
+  const joystick = createJoystick()
   const endTest = h('button', { type: 'button', hidden: true, onclick: on.endTest }, TEXT.backToEditor)
   const ability = h('button', { type: 'button', className: 'ability', ariaLabel: TEXT.useJet, hidden: true })
-  // Responde ao encostar, e não ao soltar; o clique fica para o teclado.
-  ability.onpointerdown = (e) => {
-    e.preventDefault()
-    on.ability()
-  }
-  ability.onclick = (e) => {
-    if (e.detail === 0) on.ability()
-  }
+  instant(ability, on.ability)
   const veil = h('div', { className: 'veil' }, TEXT.eaten)
   const hud = h(
     'div',
@@ -28,8 +36,8 @@ export function createHud(root: HTMLElement, on: { pause(): void; ability(): voi
     h('div', { className: 'stats' }, level, h('div', { className: 'bar' }, bar), dna, fps),
     pause,
     endTest,
-    ability,
-    evolve,
+    h('div', { className: 'actions' }, mate, ability),
+    joystick.el,
   )
   const notice = h('p', { className: 'notice', role: 'status' })
   root.append(veil, hud, notice)
@@ -39,6 +47,7 @@ export function createHud(root: HTMLElement, on: { pause(): void; ability(): voi
   }
 
   return {
+    stick: joystick.show,
     visible(on: boolean) {
       hud.hidden = !on
       if (!on) veil.classList.remove('on')
@@ -47,9 +56,12 @@ export function createHud(root: HTMLElement, on: { pause(): void; ability(): voi
     testing(on: boolean) {
       pause.hidden = on
       endTest.hidden = !on
+      mate.hidden = on
     },
-    update({ state, stats, ability: { readyAt }, tick, inNest, player }: World) {
-      evolve.hidden = !inNest || !player.alive || pause.hidden
+    update(world: World) {
+      const { state, stats, ability: { readyAt }, tick } = world
+      mate.disabled = !canCall(world)
+      mate.classList.toggle('coming', world.mate !== null)
       const steps = [0, ...BALANCE.levelThresholds]
       const from = steps[state.level - 1] ?? 0
       const to = steps[state.level]

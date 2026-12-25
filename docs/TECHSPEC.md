@@ -284,7 +284,8 @@ Mapas são círculos com correnteza na borda que empurra de volta. Raio 140 na G
 - **Cistos:** ficam em pontos fixos do mapa, cada um com uma peça definida e tipo sorteado ao abrir: comum 40%, mutante 45%, aberrante 15%. São sólidos e abrem com 3 golpes: mordida de qualquer boca, a cada 0,5 s, ou batida a mais de 60% da velocidade. Abertos, ficam salvos e não voltam. Os com guardião têm uma criatura presa a um raio em volta.
 - **Correntes:** faixas com direção e força, somadas à velocidade. Nunca mais fortes que 70% da velocidade do jogador.
 - **Lama:** velocidade −40%, esconde caçadores.
-- **Ninho:** ao entrar, salva, recupera a vida e mostra o botão do editor. O mesmo menu leva a ambientes já visitados.
+- **Acasalar** (`core/mate.ts`): `Intent.mate` cria `World.mate`, fora da lista de criaturas: ninguém o come e ele não colide. Entra fora da tela, pelo lado com menos obstáculos, a 1,8 vez a velocidade do jogador. A dança dura 2,6 s, com o jogador parado e protegido até 3 s depois, e termina no evento `mated`, que abre o editor. Se o jogador morre antes, o par some. Descanso de 3 s entre um e outro.
+- **Ninho:** ao entrar, salva e recupera a vida. Um menu leva a ambientes já visitados.
 
 ## 10. Chefes
 
@@ -339,7 +340,7 @@ pathTo(tree: NodeId[], goal: NodeId): NodeId[]           // caminho mais barato
 
 ## 13. Entrada
 
-- **Toque:** nada na direção do dedo em relação à criatura, como no teste aprovado. Um segundo dedo usa a habilidade sem interromper o nado.
+- **Toque:** joystick. O aro, de 56 px de raio, nasce onde o primeiro dedo encostar, afastado da borda para sobrar espaço; parado, descansa no canto inferior esquerdo. Um segundo dedo usa a habilidade sem interromper o nado.
 - **Mouse:** nada na direção do ponteiro; clique usa a habilidade. **Teclado:** setas ou WASD, espaço e Esc.
 - Vale o último dispositivo usado. Perder o foco zera a intenção, para a criatura não nadar sozinha.
 - O botão voltar do Android abre a pausa; na pausa, volta ao jogo.
