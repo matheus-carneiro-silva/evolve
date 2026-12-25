@@ -1,0 +1,34 @@
+import { radiusForLevel } from './growth'
+import type { Creature, MapDef, PlayerState, Vec2, World } from './types'
+
+export function makeCreature(
+  id: number,
+  species: Creature['species'],
+  at: Vec2,
+  radius: number,
+  angle = 0,
+): Creature {
+  return {
+    id,
+    species,
+    pos: { ...at },
+    prev: { ...at },
+    vel: { x: 0, y: 0 },
+    angle,
+    prevAngle: angle,
+    radius,
+    alive: true,
+  }
+}
+
+export function createWorld(map: MapDef, player: PlayerState, seed: number): World {
+  const nest = map.nests[0]!
+  return {
+    map,
+    rng: { state: seed },
+    tick: 0,
+    nextId: 1,
+    player: makeCreature(0, 'player', nest.at, radiusForLevel(player.level)),
+    state: { ...player },
+  }
+}
