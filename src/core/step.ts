@@ -1,4 +1,6 @@
+import { BALANCE } from '../content/balance'
 import { SPECIES } from '../content/species'
+import { useAbility } from './abilities'
 import { biteBlocks, collideBlocks, updateAbundance } from './abundance'
 import { think } from './ai/behaviors'
 import { resolveContacts } from './contact'
@@ -22,8 +24,11 @@ export function step(world: World, intent: Intent): GameEvent[] {
   }
   if (player.alive) {
     const { speed, turn, rules } = world.stats
-    const fins = { maxSpeed: baseSpeed(player.radius) * speed, turn, glides: rules.has('planar') }
-    swim(player, sanitizeDir(intent.dir), fins, map.radius)
+    const top = baseSpeed(player.radius) * speed
+    if (useAbility(world, intent.ability, events)) {
+      const ahead = { x: Math.cos(player.angle), y: Math.sin(player.angle) }
+      swim(player, ahead, { maxSpeed: top * BALANCE.jetSpeed, turn }, map.radius)
+    } else swim(player, sanitizeDir(intent.dir), { maxSpeed: top, turn, glides: rules.has('planar') }, map.radius)
   }
   const pace = baseSpeed(radiusForLevel(world.state.level))
   for (const c of world.npcs) {

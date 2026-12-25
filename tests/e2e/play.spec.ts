@@ -183,3 +183,33 @@ test('dá para abrir o teste de desempenho pelas opções e voltar', async ({ pa
   await page.getByRole('button', { name: 'Sair do teste' }).click()
   await expect(page.getByRole('heading', { name: 'Evolve' })).toBeVisible()
 })
+
+test('botão do jato só aparece com a peça e não interrompe o nado', async ({ page }) => {
+  await newGame(page)
+  const button = page.getByRole('button', { name: 'Usar o jato' })
+  await expect(button).toBeHidden()
+  await page.evaluate(() => {
+    window.__evolve.world().stats.jet = { seconds: 0.4, recharge: 4 }
+  })
+  await expect(button).toBeVisible()
+  const box = (await button.boundingBox())!
+  expect(box.width).toBeGreaterThanOrEqual(64)
+  const far = await page.evaluate(
+    async ([x, y]) => {
+      const world = window.__evolve.world
+      const canvas = document.querySelector('canvas')!
+      const finger = (el: Element, id: number, clientX: number, clientY: number) =>
+        el.dispatchEvent(
+          new PointerEvent('pointerdown', { pointerId: id, pointerType: 'touch', clientX, clientY, bubbles: true, cancelable: true }),
+        )
+      finger(canvas, 1, innerWidth - 5, innerHeight / 2)
+      finger(document.elementFromPoint(x!, y!)!, 2, x!, y!)
+      const from = world().tick
+      while (world().tick < from + 90) await new Promise(requestAnimationFrame)
+      return { used: world().ability.readyAt > from, speed: world().player.vel.x }
+    },
+    [box.x + 36, box.y + 36],
+  )
+  expect(far.used).toBe(true)
+  expect(far.speed).toBeGreaterThan(3)
+})

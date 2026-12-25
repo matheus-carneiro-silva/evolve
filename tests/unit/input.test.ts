@@ -92,3 +92,22 @@ test('soltar as teclas para a criatura, mesmo com o mouse parado na tela', () =>
   mouse('pointermove', 380, 400)
   expect(input.read().dir.x).toBe(1)
 })
+
+test('o botão da tela usa a habilidade uma vez, sem parar o nado', () => {
+  touch('pointerdown', 1, 390, 400)
+  input.press()
+  expect(input.read()).toEqual({ dir: { x: 1, y: 0 }, ability: true })
+  expect(input.read().ability).toBe(false)
+})
+
+test.each([{ metaKey: true }, { ctrlKey: true }])('atalho do navegador (%o) não faz nadar', (mod) => {
+  fire(win, 'keydown', { code: 'KeyS', ...mod })
+  expect(size()).toBe(0)
+})
+
+test('soltar o Cmd limpa as teclas que o sistema engoliu', () => {
+  fire(win, 'keydown', { code: 'KeyD' })
+  expect(size()).toBe(1)
+  fire(win, 'keyup', { code: 'MetaLeft', key: 'Meta' })
+  expect(size()).toBe(0)
+})

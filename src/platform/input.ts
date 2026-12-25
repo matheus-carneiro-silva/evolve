@@ -18,6 +18,8 @@ const KEYS: Record<string, Vec2> = {
 export interface Input {
   /** Intenção deste momento. A habilidade é entregue uma vez por toque. */
   read(): Intent
+  /** Usa a habilidade, pelo botão da tela. */
+  press(): void
   reset(): void
   dispose(): void
 }
@@ -57,6 +59,7 @@ export function createInput(el: HTMLElement, win: Window = window): Input {
     if (e.pointerType === 'mouse') stop()
   }
   const keydown = (e: KeyboardEvent) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return
     if (e.code in KEYS) {
       pressed.add(e.code)
       // Vale o último dispositivo usado: o mouse só volta a guiar quando se mexer.
@@ -64,7 +67,11 @@ export function createInput(el: HTMLElement, win: Window = window): Input {
       e.preventDefault()
     } else if (e.code === 'Space' && !e.repeat) ability = true
   }
-  const keyup = (e: KeyboardEvent) => void pressed.delete(e.code)
+  const keyup = (e: KeyboardEvent) => {
+    // No Mac, soltar uma letra com o Cmd apertado não avisa a página.
+    if (e.key === 'Meta') pressed.clear()
+    else pressed.delete(e.code)
+  }
   const reset = () => {
     pressed.clear()
     stop()
@@ -104,6 +111,7 @@ export function createInput(el: HTMLElement, win: Window = window): Input {
       ability = false
       return intent
     },
+    press: () => void (ability = true),
     reset,
     dispose() {
       for (const [target, type, fn] of listeners) target.removeEventListener(type, fn as EventListener)

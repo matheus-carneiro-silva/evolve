@@ -209,6 +209,8 @@ export interface World {
   nextId: Id
   player: Creature
   npcs: Npc[]
+  /** Passos em que a habilidade fica pronta de novo e em que o efeito acaba. */
+  ability: { readyAt: number; until: number }
   state: PlayerState
   /** Calculado do corpo; mude o corpo só com setBuild. */
   stats: Stats
@@ -235,5 +237,6 @@ export type GameEvent =
   | { type: 'levelUp'; level: number }
   | { type: 'died'; id: Id; by: Id }
   | { type: 'playerDied' }
+  | { type: 'abilityUsed'; part: PartId }
   | { type: 'respawned' }
   | { type: 'nest'; nest: NestId }

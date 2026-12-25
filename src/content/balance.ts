@@ -46,6 +46,11 @@ export const BALANCE = {
   /** Duração e recarga do jato, em segundos. */
   jetSeconds: 0.4,
   jetRecharge: 4,
+  /** Quantas vezes a velocidade normal. */
+  jetSpeed: 3,
+  /** Esguicho: alcance, em raios, e meia abertura do jorro. */
+  squirtReach: 2,
+  squirtSpread: Math.PI / 6,
   /** A região ativa vai até este múltiplo da tela; além dela, tudo some. */
   activeViews: 3,
   spawnViews: 2.6,

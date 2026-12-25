@@ -108,6 +108,27 @@ button.quiet {
     linear-gradient(var(--ink), var(--ink)) 28px 50% / 5px 20px no-repeat, #f4fff6d9;
 }
 
+.ability {
+  position: absolute;
+  right: calc(24px + env(safe-area-inset-right));
+  bottom: calc(28px + env(safe-area-inset-bottom));
+  width: 72px;
+  height: 72px;
+  padding: 0;
+  border-radius: 50%;
+  pointer-events: auto;
+  touch-action: none;
+  /* Três bolhas de jato, e um anel que se fecha enquanto recarrega. */
+  background: radial-gradient(circle at 34% 50%, var(--ink) 9px, #0000 10px),
+    radial-gradient(circle at 56% 40%, var(--ink) 6px, #0000 7px),
+    radial-gradient(circle at 70% 58%, var(--ink) 4px, #0000 5px),
+    radial-gradient(circle, var(--foam) 27px, #0000 28px),
+    conic-gradient(var(--sun) var(--ready, 100%), #04343a88 0);
+}
+.ability.waiting {
+  opacity: 0.7;
+}
+
 .menu {
   z-index: 2;
   position: fixed;

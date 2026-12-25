@@ -71,7 +71,7 @@ async function start() {
       void saveSettings(kv, next)
     },
   })
-  const hud = createHud(root, pause)
+  const hud = createHud(root, pause, () => input.press())
 
   function freshWorld(saved?: SaveV2): World {
     const player = saved?.player ?? newPlayer()

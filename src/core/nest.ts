@@ -13,6 +13,7 @@ export const isProtected = (world: World) =>
 
 export function killPlayer(world: World, events: GameEvent[]) {
   world.player.alive = false
+  world.ability.until = 0
   world.player.vel = { x: 0, y: 0 }
   world.respawnAt = world.tick + Math.round(BALANCE.respawnSeconds * STEPS_PER_SECOND)
   events.push({ type: 'playerDied' })

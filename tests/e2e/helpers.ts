@@ -29,13 +29,13 @@ export async function swimRight(page: Page, far = 1) {
   return { x: to.x - from.x, y: to.y - from.y }
 }
 
-/** Põe carne na boca do jogador até o crescimento pedido, pelo caminho normal de comer. */
+/** Põe comida na boca do jogador até o crescimento pedido, pelo caminho normal de comer. */
 export async function growTo(page: Page, level: number) {
   await page.evaluate(() => {
     const w = window.__evolve.world()
-    w.state.growth = 49
+    w.state.growth = 48
     for (let i = 0; i < 4; i++)
-      w.foods.push({ id: 90000 + i, kind: 'carne', pos: { ...w.player.pos, x: w.player.pos.x + 0.5 }, radius: 0.5 })
+      w.foods.push({ id: 90000 + i, kind: 'alga', pos: { ...w.player.pos, x: w.player.pos.x + 0.5 }, radius: 0.5 })
   })
   await page.waitForFunction((l) => window.__evolve.world().state.level >= l, level)
 }
