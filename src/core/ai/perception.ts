@@ -1,12 +1,14 @@
 import { SPECIES } from '../../content/species'
-import { efficiency } from '../feeding'
 import { canEngulf } from '../growth'
 import { isProtected } from '../nest'
+import { statsOf } from '../stats'
 import type { Creature, Food, Npc, World } from '../types'
 import { dist } from '../vec'
 
-const eatsMeat = (world: World, c: Creature) =>
-  c.species === 'player' ? efficiency(world.state.body, 'carne') > 0 : SPECIES[c.species].diet === 'carne'
+const couldSwallow = (world: World, eater: Creature, target: Creature) => {
+  const stats = statsOf(world, eater)
+  return stats.eats.carne > 0 && canEngulf(eater.radius, target.radius, stats.engulf)
+}
 
 function nearest<T extends { pos: Creature['pos']; radius: number }>(from: Npc, items: T[]): T | null {
   let best: T | null = null
@@ -23,7 +25,7 @@ const around = (world: World, c: Npc) =>
 
 /** Quem está perto e poderia engolir esta criatura. */
 export const nearestThreat = (world: World, c: Npc) =>
-  nearest(c, around(world, c).filter((o) => canEngulf(o.radius, c.radius) && eatsMeat(world, o)))
+  nearest(c, around(world, c).filter((o) => couldSwallow(world, o, c)))
 
 export const nearestPrey = (world: World, c: Npc) =>
   nearest(

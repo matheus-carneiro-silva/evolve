@@ -1,8 +1,7 @@
 import { BALANCE } from '../content/balance'
-import { SPECIES } from '../content/species'
-import { mouthPoint } from './body'
 import { DT, STEPS_PER_SECOND } from './clock'
-import { efficiency, gain } from './feeding'
+import { gain } from './feeding'
+import { mouthPoint, statsOf } from './stats'
 import { viewRadius } from './growth'
 import type { AbundanceDef, AbundanceState, Creature, GameEvent, Npc, Vec2, World } from './types'
 import { clamp, dist } from './vec'
@@ -124,20 +123,21 @@ export function carve(world: World, spot: AbundanceDef, at: Vec2, size: number) 
 
 /** Quem encosta a boca no bloco arranca um pedaço do tamanho dela. */
 export function biteBlocks(world: World, events: GameEvent[]) {
-  const { player, state, npcs } = world
+  const { player, npcs } = world
   for (const spot of world.map.abundances) {
     if (!isFull(world, spot)) continue
     for (const c of [player, ...npcs]) {
-      const body = c.species === 'player' ? state.body : SPECIES[c.species].body
       const npc = c === player ? null : (c as Npc)
       if (!c.alive || world.tick < c.chewUntil || (npc && npc.mind.hunger < 0.3)) continue
-      const mouth = mouthPoint(c, body)
-      if (!efficiency(body, 'alga') || gapToBlock(world, spot, mouth) > c.radius * BALANCE.mouthReach) continue
+      const mouth = statsOf(world, c).mouths.find(
+        (m) => m.eats.alga > 0 && gapToBlock(world, spot, mouthPoint(c, m)) <= c.radius * m.reach,
+      )
+      if (!mouth) continue
       // Mordida menor que a grade não deixaria marca.
-      carve(world, spot, mouth, Math.max(c.radius * BALANCE.biteSize, cellSize(spot) * 1.3))
+      carve(world, spot, mouthPoint(c, mouth), Math.max(c.radius * BALANCE.biteSize, cellSize(spot) * 1.3))
       c.chewUntil = world.tick + BALANCE.biteSeconds * STEPS_PER_SECOND
       if (npc) npc.mind.hunger = 0
-      else gain(world, 'alga', c.radius, events)
+      else gain(world, 'alga', c.radius, mouth, events)
     }
   }
 }

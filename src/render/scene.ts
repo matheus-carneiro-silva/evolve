@@ -1,7 +1,7 @@
 import './color-setup'
 import { LinearSRGBColorSpace, PerspectiveCamera, PlaneGeometry, Scene, WebGLRenderer } from 'three'
 import { SPECIES } from '../content/species'
-import { visionRadius } from '../core/body'
+import { visionRadius } from '../core/stats'
 import { canEngulf } from '../core/growth'
 import type { Creature, GameEvent, Npc, SpeciesId, World } from '../core/types'
 import { angleDelta, clamp } from '../core/vec'
@@ -127,7 +127,7 @@ export function createRenderer(canvas: HTMLCanvasElement, initial: Quality): Gam
 
       shared.uTime.value = seconds
       shared.uEye.value.set(x, y, 0)
-      shared.uSee.value = visionRadius(world.state.body, player.radius)
+      shared.uSee.value = visionRadius(world.stats, player.radius)
       s.water.material.uniforms.uView!.value = [view.w, view.h]
 
       s.shadows.begin()

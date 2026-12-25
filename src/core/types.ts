@@ -3,7 +3,7 @@ import type { Grid } from './grid'
 export type Vec2 = { x: number; y: number }
 export type Id = number
 
-export type PartId = 'filtro' | 'mandibula' | 'tromba' | 'olho' | 'cauda' | 'nadadeira'
+export type PartId = 'filtro' | 'mandibula' | 'tromba' | 'olho' | 'cauda' | 'nadadeira' | 'jato'
 export type SpeciesId = 'pingo' | 'virgula' | 'bocarra'
 export type MapId = 'gota'
 export type NestId = string
@@ -40,6 +40,40 @@ export interface BodyPlan {
   color2: string
   pattern: 'listras' | 'pintas' | 'liso'
   parts: PlacedPart[]
+}
+
+export type StatId = 'velocidade' | 'giro' | 'visao'
+export type Effect = { stat: StatId; percent: number }
+
+export interface PartDef {
+  group: 'boca' | 'nado' | 'sentido' | 'habilidade'
+  /** Onde a peça pode ir: no contorno, nas costas ou nos dois. */
+  slots: ('edge' | 'back')[]
+  effects: Effect[]
+  /** Quanto aproveita de cada alimento. */
+  eats?: Record<FoodKind, number>
+  /** Rende inteira só no terço de trás. */
+  bestBehind?: boolean
+}
+
+export interface Mouth {
+  /** Lugar no corpo e alcance em volta dele, em raios. */
+  at: Vec2
+  reach: number
+  eats: Record<FoodKind, number>
+}
+
+/** O que a build faz: multiplicadores sobre o valor básico. */
+export interface Stats {
+  speed: number
+  turn: number
+  vision: number
+  /** O melhor aproveitamento de cada alimento entre as bocas. */
+  eats: Record<FoodKind, number>
+  /** Maior alvo que engole, em fração do próprio raio. */
+  engulf: number
+  mouths: Mouth[]
+  jet: { seconds: number; recharge: number } | null
 }
 
 export interface NestDef {
@@ -155,6 +189,8 @@ export interface World {
   player: Creature
   npcs: Npc[]
   state: PlayerState
+  /** Calculado do corpo; mude o corpo só com setBuild. */
+  stats: Stats
   foods: Food[]
   abundances: AbundanceState[]
   creatureGrid: Grid<Creature>

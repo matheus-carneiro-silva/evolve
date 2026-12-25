@@ -1,23 +1,26 @@
 import { BALANCE } from '../content/balance'
 import { SPECIES } from '../content/species'
-import { mouthPoint, mouthsOf } from './body'
 import { DT } from './clock'
 import { foodYield, levelForGrowth, radiusForLevel } from './growth'
-import type { BodyPlan, Creature, Food, FoodKind, GameEvent, World } from './types'
+import { mouthPoint, statsOf } from './stats'
+import type { Creature, Food, FoodKind, GameEvent, Mouth, Stats, Vec2, World } from './types'
 import { dist } from './vec'
 
-/** Quanto do alimento este corpo aproveita; zero se não come. */
-export const efficiency = (body: BodyPlan, kind: FoodKind) =>
-  Math.max(0, ...mouthsOf(body).map((m) => m.eats[kind]))
+type Target = { pos: Vec2; radius: number }
 
-export const mouthTouches = (c: Creature, body: BodyPlan, target: { pos: Food['pos']; radius: number }) =>
-  dist(mouthPoint(c, body), target.pos) <= c.radius * BALANCE.mouthReach + target.radius
+/** A boca que toca o alvo e mais aproveita dele, se houver. */
+export function touchingMouth(c: Creature, stats: Stats, kind: FoodKind, target: Target): Mouth | null {
+  let best: Mouth | null = null
+  for (const m of stats.mouths)
+    if (m.eats[kind] > (best?.eats[kind] ?? 0) && dist(mouthPoint(c, m), target.pos) <= c.radius * m.reach + target.radius)
+      best = m
+  return best
+}
 
 /** Soma crescimento e DNA ao jogador e avisa cada nível alcançado. */
-export function gain(world: World, kind: FoodKind, foodRadius: number, events: GameEvent[]) {
+export function gain(world: World, kind: FoodKind, foodRadius: number, mouth: Mouth, events: GameEvent[]) {
   const { state, player } = world
-  const amount =
-    BALANCE.foodValue[kind] * efficiency(state.body, kind) * foodYield(foodRadius, player.radius)
+  const amount = BALANCE.foodValue[kind] * mouth.eats[kind] * foodYield(foodRadius, player.radius)
   state.growth += amount
   state.dnaEarned += amount
   events.push({ type: 'ate', food: kind, dna: amount, growth: amount })
@@ -27,24 +30,29 @@ export function gain(world: World, kind: FoodKind, foodRadius: number, events: G
 
 /** Jogador e presas comem as algas que tocam com a boca. */
 export function feedEveryone(world: World, events: GameEvent[]) {
-  const { player, state } = world
+  const { player } = world
   world.foodGrid.rebuild(world.foods)
   const eaten = new Set<Food>()
-  const bite = (c: Creature, body: BodyPlan) =>
-    world.foodGrid
-      .near(mouthPoint(c, body), c.radius * BALANCE.mouthReach)
-      .filter((f) => !eaten.has(f) && efficiency(body, f.kind) > 0)
+  const bites = (c: Creature) => {
+    const stats = statsOf(world, c)
+    return stats.mouths.flatMap((m) => world.foodGrid.near(mouthPoint(c, m), c.radius * m.reach)).flatMap((food) => {
+      const mouth = eaten.has(food) ? null : touchingMouth(c, stats, food.kind, food)
+      return mouth ? [{ food, mouth }] : []
+    })
+  }
 
   if (player.alive)
-    for (const food of bite(player, state.body)) {
+    for (const { food, mouth } of bites(player)) {
+      // Duas bocas podem tocar a mesma comida.
+      if (eaten.has(food)) continue
       eaten.add(food)
-      gain(world, food.kind, food.radius, events)
+      gain(world, food.kind, food.radius, mouth, events)
     }
   for (const c of world.npcs) {
     if (SPECIES[c.species].diet !== 'algas' || c.mind.hunger < 0.3) continue
-    const food = bite(c, SPECIES[c.species].body)[0]
-    if (!food) continue
-    eaten.add(food)
+    const first = bites(c)[0]
+    if (!first) continue
+    eaten.add(first.food)
     c.mind.hunger = 0
   }
   if (!eaten.size) return

@@ -1,4 +1,4 @@
-import { mouthsOf } from '../core/body'
+import { PARTS } from '../content/parts'
 import { levelForGrowth } from '../core/growth'
 import { STARTERS } from '../core/items'
 import type { BodyPlan, Item, MapId, NestId, PartId, PlacedPart, PlayerState } from '../core/types'
@@ -30,15 +30,7 @@ const isUid = (v: unknown): v is number => Number.isSafeInteger(v) && (v as numb
 const isTexts = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === 'string')
 const unique = (list: unknown[]) => new Set(list).size === list.length
 
-const KNOWN: Record<PartId, true> = {
-  filtro: true,
-  mandibula: true,
-  tromba: true,
-  olho: true,
-  cauda: true,
-  nadadeira: true,
-}
-const isPart = (v: unknown): v is PartId => typeof v === 'string' && Object.hasOwn(KNOWN, v)
+const isPart = (v: unknown): v is PartId => typeof v === 'string' && Object.hasOwn(PARTS, v)
 const isColor = (v: unknown) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v)
 
 function isPlace(at: unknown): boolean {
@@ -60,7 +52,7 @@ function checkBody(body: unknown): asserts body is BodyPlan {
       'peça',
     )
   check(unique((parts as PlacedPart[]).map((p) => p.uid)), 'peças repetidas')
-  check(mouthsOf(body as unknown as BodyPlan).length > 0, 'boca')
+  check((parts as PlacedPart[]).some((p) => PARTS[p.part].eats), 'boca')
 }
 
 function checkItems(items: unknown, body: BodyPlan): asserts items is Item[] {

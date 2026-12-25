@@ -17,5 +17,5 @@ export const levelForGrowth = (growth: number) =>
 export const foodYield = (foodRadius: number, eaterRadius: number) =>
   clamp(foodRadius / (BALANCE.fullYieldRatio * eaterRadius), BALANCE.minYield, 1)
 
-export const canEngulf = (eater: number, target: number) =>
-  target <= BALANCE.engulfRatio * eater + 1e-9
+export const canEngulf = (eater: number, target: number, ratio = BALANCE.engulfRatio) =>
+  target <= ratio * eater + 1e-9

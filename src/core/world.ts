@@ -1,7 +1,8 @@
 import { newBlock } from './abundance'
 import { Grid } from './grid'
 import { radiusForLevel } from './growth'
-import type { Creature, MapDef, NestId, PlayerState, Vec2, World } from './types'
+import { deriveStats } from './stats'
+import type { BodyPlan, Creature, MapDef, NestId, PlayerState, Vec2, World } from './types'
 
 export function makeCreature(
   id: number,
@@ -33,6 +34,7 @@ export function createWorld(map: MapDef, player: PlayerState, seed: number, nest
     nextId: 1,
     player: makeCreature(0, 'player', nest.at, radiusForLevel(player.level)),
     state: { ...player },
+    stats: deriveStats(player),
     npcs: [],
     foods: [],
     abundances: map.abundances.map(newBlock),
@@ -44,4 +46,10 @@ export function createWorld(map: MapDef, player: PlayerState, seed: number, nest
     respawnAt: 0,
     protectedUntil: 0,
   }
+}
+
+/** Troca o corpo do jogador e recalcula o que ele faz. */
+export function setBuild(world: World, body: BodyPlan) {
+  world.state.body = body
+  world.stats = deriveStats(world.state)
 }

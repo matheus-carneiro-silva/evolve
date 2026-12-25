@@ -5,7 +5,8 @@ import { EAST, IDLE, newWorld as anyWorld, run } from '../helpers/world'
 /** Só o jogador na água, para medir o nado sem empurrões. */
 const newWorld = () => Object.assign(anyWorld(), { spawning: false })
 
-const speed = (w: ReturnType<typeof newWorld>) => Math.hypot(w.player.vel.x, w.player.vel.y)
+/** Velocidade sem o que as peças somam. */
+const speed = (w: ReturnType<typeof newWorld>) => Math.hypot(w.player.vel.x, w.player.vel.y) / w.stats.speed
 const go = (x: number, y: number): Intent => ({ dir: { x, y }, ability: false })
 
 test('nível 1 chega a 5 unidades por segundo', () => {

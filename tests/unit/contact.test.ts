@@ -1,4 +1,6 @@
 import { expect, test } from 'vitest'
+import { STARTER_BODY } from '../../src/core/body'
+import { setBuild } from '../../src/core/world'
 import { put } from '../helpers/creatures'
 import { newWorld, run } from '../helpers/world'
 
@@ -59,4 +61,13 @@ test('o gigante também engole presas', () => {
   const giant = put(w, 'bocarra', { x: -4.4, y: 0 }, 3.6, 0)
   const prey = put(w, 'pingo', { x: 0, y: 0 }, 0.3)
   expect(run(w, 1 / 60)).toContainEqual({ type: 'died', id: prey.id, by: giant.id })
+})
+
+test('quem só tem filtro não engole, e a presa nem foge', () => {
+  const w = arena()
+  setBuild(w, STARTER_BODY)
+  const prey = put(w, 'pingo', { x: 0.8, y: 0 }, 0.2)
+  run(w, 0.5)
+  expect(w.npcs).toContain(prey)
+  expect(prey.mind.state).not.toBe('fugir')
 })

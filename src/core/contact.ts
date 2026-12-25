@@ -1,9 +1,9 @@
 import { BALANCE } from '../content/balance'
-import { SPECIES } from '../content/species'
 import { bodyCircles } from './abundance'
-import { efficiency, gain, mouthTouches } from './feeding'
+import { gain, touchingMouth } from './feeding'
 import { canEngulf } from './growth'
 import { isProtected, killPlayer } from './nest'
+import { statsOf } from './stats'
 import type { Creature, GameEvent, World } from './types'
 
 /** Quem tem boca e tamanho para isso engole; os demais se empurram. */
@@ -12,7 +12,7 @@ export function resolveContacts(world: World, events: GameEvent[]) {
   world.creatureGrid.rebuild(everyone.filter((c) => c.alive))
   for (const a of everyone) {
     if (!a.alive) continue
-    const reach = a.radius * 1.2 + world.creatureGrid.maxRadius * 0.2
+    const reach = (a.radius + world.creatureGrid.maxRadius) * BALANCE.bodySpan
     for (const b of world.creatureGrid.near(a.pos, reach)) {
       if (b.id <= a.id || !a.alive || !b.alive) continue
       if (tryEngulf(world, a, b, events) || tryEngulf(world, b, a, events)) continue
@@ -23,17 +23,18 @@ export function resolveContacts(world: World, events: GameEvent[]) {
 }
 
 function tryEngulf(world: World, eater: Creature, target: Creature, events: GameEvent[]): boolean {
-  if (!canEngulf(eater.radius, target.radius)) return false
+  const stats = statsOf(world, eater)
+  if (!canEngulf(eater.radius, target.radius, stats.engulf)) return false
   if (target === world.player && isProtected(world)) return false
-  const body = eater.species === 'player' ? world.state.body : SPECIES[eater.species].body
-  if (!efficiency(body, 'carne') || !mouthTouches(eater, body, target)) return false
+  const mouth = touchingMouth(eater, stats, 'carne', target)
+  if (!mouth) return false
   if (target === world.player) {
     killPlayer(world, events)
     return true
   }
   target.alive = false
   events.push({ type: 'died', id: target.id, by: eater.id })
-  if (eater === world.player) gain(world, 'carne', target.radius, events)
+  if (eater === world.player) gain(world, 'carne', target.radius, mouth, events)
   return true
 }
 

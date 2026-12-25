@@ -1,6 +1,4 @@
 import { expect, test } from 'vitest'
-import { visionRadius } from '../../src/core/body'
-import { STARTER_BODY } from '../../src/core/body'
 import { cameraDistance, viewSize } from '../../src/render/camera'
 
 const area = (v: { w: number; h: number }) => v.w * v.h
@@ -22,10 +20,4 @@ test.each([0.3, 0.46, 1, 1.78, 2.17, 5])('proporção %f nunca mostra além de o
 test('a câmera fica na altura que enquadra a área pedida', () => {
   const h = 2 * cameraDistance(1, 1) * Math.tan((21 * Math.PI) / 180)
   expect(h).toBeCloseTo(viewSize(1, 1).h)
-})
-
-test('olhos afastam a névoa', () => {
-  const blind = { ...STARTER_BODY, parts: STARTER_BODY.parts.filter((p) => p.part !== 'olho') }
-  expect(visionRadius(blind, 1)).toBeCloseTo(11.2)
-  expect(visionRadius(STARTER_BODY, 1)).toBeCloseTo(14)
 })

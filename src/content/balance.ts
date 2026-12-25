@@ -24,11 +24,21 @@ export const BALANCE = {
   /** O corpo colide como três círculos: afastamento e raio deles, em raios. */
   bodyCircleOffset: 0.55,
   bodyCircleRadius: 0.62,
+  /** Até onde a boca mais distante de um corpo comprido alcança, em raios. */
+  bodySpan: 2,
   /** Meia diagonal da tela, em raios do jogador. */
   viewRadii: 16,
-  /** Onde a névoa começa, como fração da tela, e quanto cada par de olhos soma. */
+  /** Onde a névoa começa, como fração da tela, e os limites dos bônus somados. */
   fogStart: 0.7,
-  eyeBonus: 0.25,
+  maxSpeedBonus: 1.6,
+  maxTurnBonus: 1.75,
+  maxVisionBonus: 2,
+  /** Efeito de cada unidade a mais de comprimento do corpo. */
+  lengthSpeed: 0.15,
+  lengthTurn: -0.3,
+  /** Duração e recarga do jato, em segundos. */
+  jetSeconds: 0.4,
+  jetRecharge: 4,
   /** A região ativa vai até este múltiplo da tela; além dela, tudo some. */
   activeViews: 3,
   spawnViews: 2.6,
@@ -62,11 +72,4 @@ export const BALANCE = {
   nestPush: 9,
   /** Alcance da boca em volta do ponto dela, em raios. */
   mouthReach: 0.3,
-}
-
-/** O que cada boca come e quanto aproveita. */
-export const MOUTHS = {
-  filtro: { alga: 1, carne: 0 },
-  mandibula: { alga: 0, carne: 1 },
-  tromba: { alga: 0.7, carne: 0.7 },
 }

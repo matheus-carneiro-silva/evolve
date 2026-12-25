@@ -1,5 +1,7 @@
 import { expect, test } from 'vitest'
-import type { Food, World } from '../../src/core/types'
+import { STARTER_BODY } from '../../src/core/body'
+import type { BodyPlan, Food, PartId, World } from '../../src/core/types'
+import { setBuild } from '../../src/core/world'
 import { IDLE, newWorld, run } from '../helpers/world'
 
 /** Põe comida parada em relação ao jogador, que está na origem olhando para +x. */
@@ -52,4 +54,44 @@ test('o corpo cresce aos poucos e chega ao tamanho novo em 1,5 s', () => {
   expect(w.player.radius).toBeLessThan(0.65)
   run(w, 1.4)
   expect(w.player.radius).toBeCloseTo(0.7, 2)
+})
+
+const starter = (w: World) => {
+  setBuild(w, STARTER_BODY)
+  return w
+}
+const side = (part: PartId): BodyPlan => ({
+  ...STARTER_BODY,
+  parts: [{ ...STARTER_BODY.parts[0]!, part, at: { on: 'edge', angle: Math.PI / 2 } }],
+})
+
+test('só com filtro: alga rende inteira e carne é ignorada', () => {
+  const alga = starter(withFood('alga', { x: 0.7, y: 0 }))
+  run(alga, 1 / 60)
+  expect(alga.state.growth).toBeCloseTo(1)
+  const meat = starter(withFood('carne', { x: 0.7, y: 0 }))
+  run(meat, 1 / 60)
+  expect(meat.foods).toHaveLength(1)
+})
+
+test('boca de lado come dos dois lados e não de frente', () => {
+  const eats = (at: { x: number; y: number }) => {
+    const w = withFood('alga', at)
+    setBuild(w, side('filtro'))
+    run(w, 1 / 60)
+    return w.foods.length === 0
+  }
+  expect(eats({ x: 0, y: 0.55 })).toBe(true)
+  expect(eats({ x: 0, y: -0.55 })).toBe(true)
+  expect(eats({ x: 0.75, y: 0 })).toBe(false)
+})
+
+test('cada boca rende o que é dela', () => {
+  const w = withFood('alga', { x: 0.7, y: 0 })
+  setBuild(w, { ...STARTER_BODY, parts: [
+    { ...STARTER_BODY.parts[0]!, part: 'tromba' },
+    { ...STARTER_BODY.parts[0]!, uid: 9, at: { on: 'edge', angle: Math.PI / 2 } },
+  ] })
+  run(w, 1 / 60)
+  expect(w.state.growth).toBeCloseTo(0.7)
 })
