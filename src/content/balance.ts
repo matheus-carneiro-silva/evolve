@@ -26,6 +26,9 @@ export const BALANCE = {
   bodyCircleRadius: 0.62,
   /** Meia diagonal da tela, em raios do jogador. */
   viewRadii: 16,
+  /** Onde a névoa começa, como fração da tela, e quanto cada par de olhos soma. */
+  fogStart: 0.7,
+  eyeBonus: 0.25,
   /** A região ativa vai até este múltiplo da tela; além dela, tudo some. */
   activeViews: 3,
   spawnViews: 2.6,

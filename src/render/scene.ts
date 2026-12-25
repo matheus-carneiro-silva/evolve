@@ -1,0 +1,160 @@
+import './color-setup'
+import { LinearSRGBColorSpace, PerspectiveCamera, PlaneGeometry, Scene, WebGLRenderer } from 'three'
+import { SPECIES } from '../content/species'
+import { visionRadius } from '../core/body'
+import { canEngulf } from '../core/growth'
+import type { Creature, GameEvent, Npc, SpeciesId, World } from '../core/types'
+import { angleDelta, clamp } from '../core/vec'
+import { Batch } from './batch'
+import { cameraDistance, FOV, TILT, viewSize } from './camera'
+import { buildCreatureGeometry } from './creature-mesh'
+import { creatureMaterial, shadowMaterial, shared } from './materials'
+import { createProps } from './props'
+import { QUALITY } from './quality'
+import type { Quality } from './quality'
+import { createWater } from './water'
+
+export interface GameRenderer {
+  draw(world: World, alpha: number, seconds: number): void
+  /** Reações visuais curtas, como a mordida. */
+  react(events: readonly GameEvent[]): void
+  resize(width: number, height: number, pixelRatio: number): void
+  setQuality(quality: Quality): void
+  setReducedMotion(on: boolean): void
+  stats(): { calls: number; triangles: number }
+  dispose(): void
+}
+
+const MOOD = { mood: 3, look: 2 }
+const mix = (a: number, b: number, t: number) => a + (b - a) * t
+
+/** Lança se o aparelho não tiver WebGL 2. */
+export function createRenderer(canvas: HTMLCanvasElement, initial: Quality): GameRenderer {
+  const gl = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
+  gl.outputColorSpace = LinearSRGBColorSpace
+  const camera = new PerspectiveCamera(FOV, 1, 0.1, 2000)
+  let quality = initial
+  let screen = { width: 1, height: 1, pixelRatio: 1 }
+  let stage: ReturnType<typeof build> | null = null
+  let bite = 0
+
+  function build(world: World) {
+    const settings = QUALITY[quality]
+    const scene = new Scene()
+    const water = createWater(settings.caustics)
+    const props = createProps(world.map, settings)
+    const skin = creatureMaterial()
+    const player = new Batch(buildCreatureGeometry(world.state.body, settings.playerDetail), skin, 1, MOOD)
+    const species = new Map<SpeciesId, Batch>(
+      Object.values(SPECIES).map((s) => [
+        s.id,
+        new Batch(buildCreatureGeometry(s.body, settings.npcDetail), skin, s.role === 'gigante' ? 4 : 60, MOOD),
+      ]),
+    )
+    const shadows = new Batch(new PlaneGeometry(1, 1), shadowMaterial(), 64, {})
+    shadows.mesh.renderOrder = -1
+    scene.add(water, ...props.meshes, shadows.mesh, player.mesh, ...[...species.values()].map((b) => b.mesh))
+    return {
+      world,
+      body: world.state.body,
+      scene,
+      water,
+      props,
+      player,
+      species,
+      shadows,
+      dispose() {
+        props.dispose()
+        for (const b of [player, shadows, ...species.values()]) b.dispose()
+        water.geometry.dispose()
+        water.material.dispose()
+      },
+    }
+  }
+
+  function discard() {
+    stage?.dispose()
+    stage = null
+  }
+
+  function addCreature(s: NonNullable<typeof stage>, c: Creature, alpha: number, scale: number, batch: Batch) {
+    const { player } = s.world
+    const x = mix(c.prev.x, c.pos.x, alpha)
+    const y = mix(c.prev.y, c.pos.y, alpha)
+    const angle = c.prevAngle + angleDelta(c.prevAngle, c.angle) * alpha
+    const size = c.radius * scale
+    const menace = c !== player && canEngulf(c.radius, player.radius) && SPECIES[(c as Npc).species].diet === 'carne'
+    // Quem ameaça encara o jogador; os outros olham para onde vão.
+    const gaze = menace ? Math.atan2(player.pos.y - y, player.pos.x - x) - angle : 0
+    const pace = clamp(Math.hypot(c.vel.x, c.vel.y) / (6 * c.radius), 0, 1)
+    batch.add(x, y, 0, angle, size, size, size, {
+      mood: [c.id * 1.3, menace ? 1 : 0, pace],
+      look: [Math.cos(gaze), Math.sin(gaze)],
+    })
+    s.shadows.add(x + size * 0.45, y - size * 0.55, -size * 0.9, angle, size * 3.4, size * 2.3, 1)
+  }
+
+  function resize(width: number, height: number, pixelRatio: number) {
+    screen = { width, height, pixelRatio }
+    gl.setPixelRatio(Math.min(pixelRatio, QUALITY[quality].maxPixelRatio))
+    gl.setSize(width, height, false)
+    camera.aspect = width / Math.max(1, height)
+    camera.updateProjectionMatrix()
+  }
+
+  return {
+    draw(world, alpha, seconds) {
+      // Mundo, corpo ou qualidade novos pedem malhas novas.
+      if (stage?.world !== world || stage.body !== world.state.body) {
+        discard()
+        stage = build(world)
+      }
+      const s = stage!
+      const { player } = world
+      const x = mix(player.prev.x, player.pos.x, alpha)
+      const y = mix(player.prev.y, player.pos.y, alpha)
+      const view = viewSize(player.radius, camera.aspect)
+      const height = cameraDistance(player.radius, camera.aspect)
+      camera.position.set(x, y - height * TILT, height)
+      camera.near = height * 0.05
+      camera.far = height * 8
+      camera.updateProjectionMatrix()
+      camera.lookAt(x, y, 0)
+
+      shared.uTime.value = seconds
+      shared.uEye.value.set(x, y, 0)
+      shared.uSee.value = visionRadius(world.state.body, player.radius)
+      s.water.material.uniforms.uView!.value = [view.w, view.h]
+
+      s.shadows.begin()
+      s.player.begin()
+      bite *= 0.86
+      if (player.alive) addCreature(s, player, alpha, 1 + bite * 0.16, s.player)
+      s.player.end()
+      for (const batch of s.species.values()) batch.begin()
+      for (const c of world.npcs) addCreature(s, c, alpha, 1, s.species.get(c.species)!)
+      for (const batch of s.species.values()) batch.end()
+      s.shadows.end()
+      s.props.draw(world, { x, y }, Math.hypot(view.w, view.h) / 2, seconds)
+      gl.render(s.scene, camera)
+    },
+    react(events) {
+      if (events.some((e) => e.type === 'ate' || e.type === 'levelUp')) bite = 1
+    },
+    resize,
+    setQuality(next) {
+      if (next === quality) return
+      quality = next
+      discard()
+      resize(screen.width, screen.height, screen.pixelRatio)
+    },
+    setReducedMotion(on) {
+      shared.uSway.value = on ? 0.25 : 1
+    },
+    stats: () => ({ calls: gl.info.render.calls, triangles: gl.info.render.triangles }),
+    dispose() {
+      discard()
+      gl.dispose()
+    },
+  }
+}

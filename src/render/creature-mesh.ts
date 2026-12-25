@@ -1,0 +1,206 @@
+import './color-setup'
+import { BufferGeometry, Color, Float32BufferAttribute } from 'three'
+import { BALANCE } from '../content/balance'
+import { edgePoint, isPaired } from '../core/body'
+import type { BodyPlan, PlacedPart } from '../core/types'
+
+type V3 = [number, number, number]
+
+/** Como cada vértice se mexe no shader. */
+export const MOTION = { rigid: 0, tail: 1, fin: 2, jaw: 3, pupil: 4 } as const
+const SKIN = { liso: 0, listras: 1, pintas: 2 } as const
+const HEIGHT = 0.55
+
+interface Look {
+  color: string
+  accent?: string
+  skin?: number
+  /** Tipo de movimento, intensidade (número ou função de 0 a 1 ao longo da peça) e pivô. */
+  motion?: number
+  amount?: number | ((u: number) => number)
+  pivot?: [number, number]
+}
+
+/** Junta superfícies numa geometria só, com cor e movimento gravados nos vértices. */
+class Sculptor {
+  private data = {
+    position: [] as number[],
+    normal: [] as number[],
+    color: [] as number[],
+    accent: [] as number[],
+    motion: [] as number[],
+    skin: [] as number[],
+  }
+  private index: number[] = []
+
+  constructor(private readonly detail: number) {}
+
+  /** Superfície f(u, v), com v dando a volta. As normais saem da própria função. */
+  add(f: (u: number, v: number) => V3, nu: number, nv: number, look: Look) {
+    const du = Math.max(3, Math.round(nu * this.detail))
+    const dv = Math.max(5, Math.round(nv * this.detail))
+    const base = this.data.position.length / 3
+    const color = new Color(look.color)
+    const accent = new Color(look.accent ?? look.color)
+    const flip = facing(f) < 0
+    for (let i = 0; i <= du; i++)
+      for (let j = 0; j <= dv; j++) {
+        const u = Math.min(0.998, Math.max(0.002, i / du))
+        const n = normalAt(f, u, j / dv)
+        const amount = typeof look.amount === 'function' ? look.amount(u) : (look.amount ?? 0)
+        this.data.position.push(...f(u, j / dv))
+        this.data.normal.push(...(flip ? n.map((x) => -x) : n))
+        this.data.color.push(color.r, color.g, color.b)
+        this.data.accent.push(accent.r, accent.g, accent.b)
+        this.data.motion.push(look.motion ?? MOTION.rigid, amount, ...(look.pivot ?? [0, 0]))
+        this.data.skin.push(look.skin ?? 0)
+      }
+    for (let i = 0; i < du; i++)
+      for (let j = 0; j < dv; j++) {
+        const a = base + i * (dv + 1) + j
+        const b = a + dv + 1
+        if (flip) this.index.push(a, a + 1, b, b, a + 1, b + 1)
+        else this.index.push(a, b, a + 1, b, b + 1, a + 1)
+      }
+  }
+
+  build(): BufferGeometry {
+    const g = new BufferGeometry()
+    const size = { position: 3, normal: 3, color: 3, accent: 3, motion: 4, skin: 1 }
+    for (const [name, values] of Object.entries(this.data))
+      g.setAttribute(name, new Float32BufferAttribute(values, size[name as keyof typeof size]))
+    g.setIndex(this.index)
+    return g
+  }
+}
+
+function normalAt(f: (u: number, v: number) => V3, u: number, v: number): V3 {
+  const e = 1e-3
+  const [a, b, c, d] = [f(u + e, v), f(u - e, v), f(u, v + e), f(u, v - e)]
+  const p = [a[0] - b[0], a[1] - b[1], a[2] - b[2]] as const
+  const q = [c[0] - d[0], c[1] - d[1], c[2] - d[2]] as const
+  const n: V3 = [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]]
+  const size = Math.hypot(...n) || 1
+  return [n[0] / size, n[1] / size, n[2] / size]
+}
+
+/** Positivo se a normal calculada no meio da peça já aponta para fora. */
+function facing(f: (u: number, v: number) => V3): number {
+  const p = f(0.5, 0.1)
+  const opposite = f(0.5, 0.6)
+  const n = normalAt(f, 0.5, 0.1)
+  return n.reduce((sum, x, i) => sum + x * (p[i]! - opposite[i]!), 0)
+}
+
+const TAU = Math.PI * 2
+
+/** Forma torneada que sai de `from` na direção `angle`, com raio dado ao longo do comprimento. */
+const spindle =
+  (from: V3, angle: number, length: number, radius: (u: number) => number, flat = 1) =>
+  (u: number, v: number): V3 => {
+    const r = Math.max(1e-4, radius(u))
+    const side = Math.cos(v * TAU) * r
+    const x = u * length
+    return [
+      from[0] + Math.cos(angle) * x - Math.sin(angle) * side,
+      from[1] + Math.sin(angle) * x + Math.cos(angle) * side,
+      from[2] + Math.sin(v * TAU) * r * flat,
+    ]
+  }
+
+const sphere =
+  (at: V3, r: number) =>
+  (u: number, v: number): V3 => {
+    const ring = Math.sin(u * Math.PI) * r
+    return [at[0] + Math.cos(v * TAU) * ring, at[1] + Math.sin(v * TAU) * ring, at[2] + Math.cos(u * Math.PI) * r]
+  }
+
+const dome = (u: number) => Math.sqrt(Math.max(0, 1 - (2 * u - 1) ** 2))
+
+export function buildCreatureGeometry(plan: BodyPlan, detail: number): BufferGeometry {
+  const s = new Sculptor(detail)
+  const a = BALANCE.bodyHalfLength * plan.length
+  const b = BALANCE.bodyHalfWidth * plan.width
+  const back = (x: number, y: number) => HEIGHT * Math.sqrt(Math.max(0, 1 - x * x - y * y))
+
+  s.add(
+    (u, v) => {
+      const x = -Math.cos(u * Math.PI)
+      const r = Math.sin(u * Math.PI) * (1 + 0.16 * x)
+      return [x * a, Math.cos(v * TAU) * r * b, Math.sin(v * TAU) * r * HEIGHT]
+    },
+    26,
+    18,
+    { color: plan.color1, accent: plan.color2, skin: SKIN[plan.pattern] },
+  )
+  for (const part of plan.parts) for (const side of isPaired(part) ? [1, -1] : [1]) addPart(part, side)
+  return s.build()
+
+  function addPart(p: PlacedPart, side: number) {
+    const k = p.scale
+    if (p.at.on === 'back') {
+      const [x, y] = [p.at.x, p.at.y * side]
+      if (p.part === 'olho') addEye([x * a, y * b, back(x, y)], k)
+      return
+    }
+    const angle = p.at.angle * side
+    const edge = edgePoint(plan, angle)
+    const from: V3 = [edge.x * 0.9, edge.y * 0.9, 0]
+    // Direção que sai do contorno, somada ao giro escolhido.
+    const out = Math.atan2(Math.sin(angle) / b, Math.cos(angle) / a) + p.rot * side
+    const pivot: [number, number] = [from[0], from[1]]
+
+    if (p.part === 'tromba') {
+      s.add(spindle(from, out, 0.42 * k, (u) => (0.17 - 0.2 * u * (1 - u) * 1.6 + 0.02 * u) * k * Math.min(1, (1 - u) * 14)), 10, 10, {
+        color: '#c8475a',
+        accent: '#f39a94',
+        skin: SKIN.listras,
+      })
+    } else if (p.part === 'filtro') {
+      s.add(spindle([from[0] - 0.05, from[1], 0], out, 0.2 * k, (u) => (0.12 + 0.12 * u) * k * Math.min(1, (1 - u) * 10)), 6, 10, {
+        color: '#4b3f8f',
+      })
+      for (const i of [-1, 0, 1])
+        s.add(spindle(from, out + i * 0.55, 0.36 * k, (u) => 0.035 * (1 - u) * k), 3, 5, { color: '#fff3d6' })
+    } else if (p.part === 'mandibula') {
+      for (const jaw of [-1, 1]) {
+        const root: V3 = [from[0] - Math.sin(out) * 0.2 * jaw * k, from[1] + Math.cos(out) * 0.2 * jaw * k, 0.02]
+        s.add(
+          (u, v) => {
+            const q = spindle(root, out, 0.5 * k, (t) => 0.12 * (1 - t) ** 0.7 * k)(u, v)
+            const bend = -jaw * 0.24 * u * u * k
+            return [q[0] - Math.sin(out) * bend, q[1] + Math.cos(out) * bend, q[2]]
+          },
+          8,
+          8,
+          { color: '#fff3d6', motion: MOTION.jaw, amount: jaw, pivot: [root[0], root[1]] },
+        )
+      }
+    } else if (p.part === 'cauda') {
+      s.add(spindle(from, out, 1.5 * k, (u) => 0.11 * (1 - 0.8 * u) * k), 20, 6, {
+        color: plan.color1,
+        accent: plan.color2,
+        motion: MOTION.tail,
+        amount: (u) => u * k,
+        pivot,
+      })
+    } else if (p.part === 'nadadeira') {
+      s.add(spindle(from, out + 0.5 * side, 0.75 * k, (u) => 0.21 * dome(u) * k, 0.35), 9, 8, {
+        color: plan.color2,
+        motion: MOTION.fin,
+        amount: side,
+        pivot,
+      })
+    }
+  }
+
+  function addEye(at: V3, k: number) {
+    const r = 0.17 * k
+    s.add(sphere(at, r), 7, 10, { color: '#ffffff' })
+    s.add(sphere([at[0] + 0.03, at[1], at[2] + r * 0.52], r * 0.66), 5, 8, {
+      color: '#1d1626',
+      motion: MOTION.pupil,
+      amount: r * 0.35,
+    })
+  }
+}

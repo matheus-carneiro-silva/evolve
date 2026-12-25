@@ -1,0 +1,127 @@
+import { nextFloat } from '../core/rng'
+import type { MapDef, World } from '../core/types'
+import { blobBatch, rgb } from './batch'
+import { blobMaterial } from './materials'
+import type { QualitySettings } from './quality'
+
+const ALGA = { tint: rgb('#7cc843'), tint2: rgb('#dff48a') }
+const DEEP = { tint: rgb('#2c8f86'), tint2: rgb('#58b796') }
+const DUST = { tint: rgb('#d6fff0'), tint2: rgb('#d6fff0') }
+const ROCK = { tint: rgb('#3f5a5c'), tint2: rgb('#6d8478') }
+const NEST = { tint: rgb('#f7a8b8'), tint2: rgb('#ffe3c2') }
+const PEARL = { tint: rgb('#fff6da'), tint2: rgb('#ffd9a0') }
+const BED = { tint: rgb('#2f7a55'), tint2: rgb('#5aa868') }
+const WITHERED = { tint: rgb('#4a5f4c'), tint2: rgb('#6d7a5e') }
+
+interface Floating {
+  x: number
+  y: number
+  z: number
+  s: number
+  phase: number
+}
+
+/** Tudo que não é criatura: comida, ninho, fartura, borda, partículas e formas ao fundo. */
+export function createProps(map: MapDef, quality: QualitySettings) {
+  const rng = { state: 20 }
+  const random = () => nextFloat(rng)
+  // Posições de 0 a 1, repetidas em volta do jogador conforme o tamanho da tela.
+  const scatter = (n: number): Floating[] =>
+    Array.from({ length: n }, () => ({ x: random(), y: random(), z: random(), s: random(), phase: random() * 9 }))
+  const dustAt = scatter(quality.dust)
+  const deepAt = scatter(quality.blobs)
+
+  const soft = blobMaterial(0.25, 0)
+  const shiny = blobMaterial(1, 1)
+  const deep = blobBatch(soft, quality.blobs, 24)
+  const dust = blobBatch(soft, quality.dust, 5)
+  const food = blobBatch(shiny, 250, quality.foodSegments)
+  const scenery = blobBatch(soft, 260, quality.scenerySegments)
+  const born = new Map<number, number>()
+
+  const wrap = (unit: number, center: number, span: number) => {
+    const at = unit * span
+    return at - Math.round((at - center) / span) * span
+  }
+
+  /** Desenha só o cenário perto da tela. */
+  function drawScenery(world: World, center: { x: number; y: number }, view: number) {
+    scenery.begin()
+    const put = (x: number, y: number, z: number, angle: number, sx: number, sy: number, sz: number, look: object, i: number) => {
+      if (Math.hypot(x - center.x, y - center.y) < view * 1.3 + sx) scenery.add(x, y, z, angle, sx, sy, sz, { ...look, phase: [i] })
+    }
+    const ring = { state: 5 }
+    const stones = 110
+    for (let i = 0; i < stones; i++) {
+      const a = (i / stones) * 2 * Math.PI
+      const r = map.radius + 2 + nextFloat(ring) * 5
+      const s = 4 + nextFloat(ring) * 5
+      put(Math.cos(a) * r, Math.sin(a) * r, -1.5, a, s, s * 0.8, s * 0.7, ROCK, i)
+    }
+    for (const nest of map.nests) {
+      const petals = 22
+      for (let i = 0; i < petals; i++) {
+        const a = (i / petals) * 2 * Math.PI
+        const x = nest.at.x + Math.cos(a) * nest.radius
+        const y = nest.at.y + Math.sin(a) * nest.radius
+        put(x, y, -2, a, 1.5, 0.95, 0.8, NEST, i)
+        if (i % 2) put(x + Math.cos(a) * 1.5, y + Math.sin(a) * 1.5, -1.4, a, 0.38, 0.38, 0.38, PEARL, i)
+      }
+    }
+    for (const spot of map.abundances) {
+      const full = world.abundances.find((s) => s.id === spot.id)?.phase === 'cheio'
+      for (let i = 0; i < 46; i++) {
+        const a = i * 2.399
+        const r = spot.radius * Math.sqrt((i + 0.5) / 46)
+        const s = 2 + nextFloat(ring) * 2.2
+        put(spot.at.x + Math.cos(a) * r, spot.at.y + Math.sin(a) * r, -7 - s * 0.6, a, s, s * 0.7, s * 0.6, full ? BED : WITHERED, i)
+      }
+    }
+    scenery.end()
+  }
+
+  return {
+    meshes: [deep.mesh, scenery.mesh, food.mesh, dust.mesh],
+    draw(world: World, center: { x: number; y: number }, view: number, now: number) {
+      deep.begin()
+      for (const b of deepAt) {
+        const span = view * 4
+        const s = view * (0.06 + b.s * 0.16)
+        const z = -view * (0.55 + b.z * 0.9)
+        deep.add(wrap(b.x, center.x, span), wrap(b.y, center.y, span), z, b.phase, s, s * 0.8, s * 0.8, {
+          ...DEEP,
+          phase: [b.phase],
+        })
+      }
+      deep.end()
+
+      dust.begin()
+      for (const d of dustAt) {
+        const span = view * 2.6
+        const s = view * (0.0022 + d.s * 0.004)
+        dust.add(wrap(d.x, center.x, span), wrap(d.y, center.y, span), (d.z - 0.8) * view * 0.4, 0, s, s, s, {
+          ...DUST,
+          phase: [d.phase],
+        })
+      }
+      dust.end()
+
+      food.begin()
+      for (const f of world.foods) {
+        const since = born.get(f.id) ?? now
+        born.set(f.id, since)
+        const s = f.radius * Math.min(1, 0.15 + (now - since) * 2.5)
+        food.add(f.pos.x, f.pos.y, 0, f.id * 1.7, s, s * 0.8, s * 0.8, { ...ALGA, phase: [f.id % 9] })
+      }
+      food.end()
+      if (born.size > 800) {
+        const alive = new Set(world.foods.map((f) => f.id))
+        for (const id of born.keys()) if (!alive.has(id)) born.delete(id)
+      }
+      drawScenery(world, center, view)
+    },
+    dispose() {
+      for (const b of [deep, dust, food, scenery]) b.dispose()
+    },
+  }
+}

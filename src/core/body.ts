@@ -1,5 +1,5 @@
 import { BALANCE, MOUTHS } from '../content/balance'
-import type { BodyPlan, Creature, PartId, Vec2 } from './types'
+import type { BodyPlan, Creature, PartId, PlacedPart, Vec2 } from './types'
 
 /** Corpo fixo da etapa 1: tromba para comer algas e presas, dois olhos e uma cauda. */
 export const STARTER_BODY: BodyPlan = {
@@ -35,3 +35,13 @@ export function mouthPoint(c: Creature, body: BodyPlan): Vec2 {
   const sin = Math.sin(c.angle) * c.radius
   return { x: c.pos.x + local.x * cos - local.y * sin, y: c.pos.y + local.x * sin + local.y * cos }
 }
+
+/** Até onde se enxerga antes da névoa; cada par de olhos afasta um pouco mais. */
+export function visionRadius(body: BodyPlan, radius: number): number {
+  const eyes = body.parts.filter((p) => p.part === 'olho').length
+  return BALANCE.viewRadii * radius * BALANCE.fogStart * (1 + Math.min(1, eyes * BALANCE.eyeBonus))
+}
+
+/** Peças a menos de 8° do nariz ou da traseira são únicas; as outras têm par. */
+export const isPaired = ({ at }: PlacedPart) =>
+  at.on === 'edge' ? Math.abs(Math.sin(at.angle)) > Math.sin((8 * Math.PI) / 180) : at.y >= 0.08

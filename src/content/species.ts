@@ -58,7 +58,7 @@ export const SPECIES: Record<SpeciesId, SpeciesDef> = {
       parts: [
         { uid: 1, part: 'mandibula', at: { on: 'edge', angle: 0 }, rot: 0, scale: 1.4 },
         { uid: 2, part: 'olho', at: { on: 'back', x: 0.55, y: 0.5 }, rot: 0, scale: 0.7 },
-        { uid: 3, part: 'cauda', at: { on: 'edge', angle: 2.8 }, rot: 0, scale: 1 },
+        { uid: 3, part: 'cauda', at: { on: 'edge', angle: Math.PI }, rot: 0, scale: 1.1 },
         { uid: 4, part: 'nadadeira', at: { on: 'edge', angle: 1.2 }, rot: 0, scale: 1.2 },
         { uid: 5, part: 'nadadeira', at: { on: 'edge', angle: 1.9 }, rot: 0, scale: 1 },
       ],
