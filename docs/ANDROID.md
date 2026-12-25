@@ -1,0 +1,55 @@
+# Link e app Android
+
+O jogo é publicado sozinho a cada mudança na `main`: o site vai para a Cloudflare e o app fica em `/evolve.apk`, no mesmo endereço. Para isso, o GitHub precisa de seis segredos. Isso é feito uma vez só.
+
+## Testar no celular, sem configurar nada
+
+1. No GitHub, abra **Actions → APK** e a execução mais recente.
+2. Em **Artifacts**, baixe `evolve-teste` e extraia o `.zip`.
+3. Passe o `evolve-teste.apk` para o celular e abra. O Android pede para permitir a instalação de fontes desconhecidas.
+
+Ele aparece como "Evolve teste", separado do jogo de verdade. Para instalar outro APK de teste, desinstale o anterior: o progresso do teste se perde.
+
+## Criar a chave do app
+
+A chave prova que uma atualização veio de você. **Se ela se perder, ninguém consegue atualizar o app sem desinstalar e perder o progresso.** Precisa do Java instalado no computador.
+
+```sh
+keytool -genkeypair -v -keystore evolve.jks -alias evolve -keyalg RSA -keysize 4096 -validity 10000
+```
+
+Ele pede uma senha e alguns dados, que podem ficar em branco. O nome digitado aqui fica visível dentro do APK. Guarde o `evolve.jks` e a senha em dois lugares seguros, fora do repositório.
+
+Depois, transforme o arquivo em texto:
+
+```sh
+base64 -w0 evolve.jks > chave.txt          # Linux
+base64 -i evolve.jks -o chave.txt          # Mac
+```
+
+```powershell
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD\evolve.jks")) | Set-Content chave.txt  # Windows
+```
+
+## Criar o acesso da Cloudflare
+
+1. Crie uma conta gratuita em <https://dash.cloudflare.com>.
+2. Em **Workers & Pages**, copie o **Account ID**. Na primeira vez, escolha também o seu endereço `workers.dev`.
+3. Em **My Profile → API Tokens**, crie um token com o modelo **Edit Cloudflare Workers**, só para a sua conta.
+
+## Cadastrar os segredos
+
+No repositório: **Settings → Secrets and variables → Actions → New repository secret**.
+
+| Segredo | Valor |
+|---|---|
+| `ANDROID_KEYSTORE_BASE64` | o conteúdo de `chave.txt` |
+| `ANDROID_KEYSTORE_PASSWORD` | a senha da chave |
+| `ANDROID_KEY_ALIAS` | `evolve` |
+| `ANDROID_KEY_PASSWORD` | a mesma senha |
+| `CLOUDFLARE_API_TOKEN` | o token |
+| `CLOUDFLARE_ACCOUNT_ID` | o Account ID |
+
+Apague o `chave.txt`. Nunca mande esses valores por mensagem nem os coloque no repositório.
+
+O link do jogo aparece no fim da execução **Site**, em **Actions**. Sem os segredos da Cloudflare, nada é publicado. Sem a chave, o site sai sem o botão do app.

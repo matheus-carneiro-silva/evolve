@@ -145,6 +145,13 @@ button.quiet {
 .panel p {
   margin: 0;
 }
+.panel a {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  color: var(--foam);
+  font-weight: 700;
+}
 .small {
   font-size: 15px;
 }

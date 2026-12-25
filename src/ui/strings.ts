@@ -24,6 +24,7 @@ export const TEXT = {
   showFps: 'Mostrar quadros por segundo',
   fps: (n: number) => `${n} quadros/s`,
   controls: 'Arraste o dedo para nadar. No computador, use o mouse ou as setas.',
+  apk: 'Baixar o app para Android',
   noStorage: 'Este navegador bloqueou o armazenamento: seu progresso não vai ficar salvo.',
   saveFailed: 'Não deu para salvar agora. Vou tentar de novo logo.',
   unreadable: (n: number) => `Tem um jogo no espaço ${n} que não consegui ler. Ele continua guardado.`,

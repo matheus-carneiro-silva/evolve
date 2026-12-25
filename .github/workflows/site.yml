@@ -1,0 +1,47 @@
+name: Site
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: site
+jobs:
+  apk:
+    uses: ./.github/workflows/apk.yml
+    secrets: inherit
+  site:
+    needs: apk
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - name: Conferir os segredos da Cloudflare
+        id: ready
+        run: |
+          if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Faltam os segredos da Cloudflare: o site não foi publicado. Veja docs/ANDROID.md."
+          fi
+      - uses: actions/checkout@v4
+        if: steps.ready.outputs.ok
+      - uses: actions/setup-node@v4
+        if: steps.ready.outputs.ok
+        with: { node-version: 22, cache: npm }
+      - name: Testar e montar
+        if: steps.ready.outputs.ok
+        env:
+          VITE_APK: ${{ needs.apk.outputs.signed == 'true' && '1' || '' }}
+        run: |
+          npm ci
+          npm run typecheck
+          npm test
+          npm run build
+      - uses: actions/download-artifact@v4
+        if: steps.ready.outputs.ok && needs.apk.outputs.signed == 'true'
+        with: { name: evolve, path: dist }
+      - name: Publicar
+        if: steps.ready.outputs.ok
+        run: npx --yes wrangler@4.177.0 deploy

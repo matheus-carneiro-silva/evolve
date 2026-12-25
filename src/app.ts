@@ -8,6 +8,7 @@ import { FixedClock } from './core/clock'
 import { step } from './core/step'
 import type { GameEvent, Intent, World } from './core/types'
 import { createWorld } from './core/world'
+import { loadNative } from './platform/host'
 import { createInput } from './platform/input'
 import { createLifecycle } from './platform/lifecycle'
 import type { SaveV1 } from './platform/migrate'
@@ -31,7 +32,8 @@ async function start() {
   const canvas = h('canvas')
   root.append(canvas)
 
-  const kv = browserStorage
+  const native = await loadNative()
+  const kv = native?.storage ?? browserStorage
   const store = createSaveStore(kv)
   const settings = await loadSettings(kv)
   let renderer: GameRenderer
@@ -50,6 +52,7 @@ async function start() {
     return
   }
 
+  const apkLink = import.meta.env.VITE_APK === '1' && !native
   let screen: Screen = 'inicio'
   let world = freshWorld()
   let game: { slot: Slot; hints: string[] } | null = null
@@ -82,11 +85,11 @@ async function start() {
     hud.visible(false)
     try {
       const slots = await readSlots()
-      menus.home(slots)
+      menus.home(slots, apkLink)
       const broken = slots.find((s) => s.result.status === 'ilegivel')
       if (broken) hud.notice(TEXT.unreadable(broken.slot), 12)
     } catch {
-      menus.home(SLOTS.map((slot) => ({ slot, result: { status: 'vazio' } })))
+      menus.home(SLOTS.map((slot) => ({ slot, result: { status: 'vazio' } })), apkLink)
       storageWarned = true
       hud.notice(TEXT.noStorage, 12)
     }
@@ -164,10 +167,17 @@ async function start() {
     ability: false,
   })
 
+  /** Esc no computador e botão voltar no Android. Devolve se havia para onde voltar. */
+  function goBack(): boolean {
+    if (screen !== 'jogo') return menus.escape()
+    pause()
+    return true
+  }
   addEventListener('keydown', (e) => {
-    if (e.code !== 'Escape') return
-    if (screen === 'jogo') pause()
-    else menus.escape()
+    if (e.code === 'Escape') goBack()
+  })
+  native?.onBack(() => {
+    if (!goBack()) native.minimize()
   })
   createLifecycle({ pause, resume: () => {} })
 

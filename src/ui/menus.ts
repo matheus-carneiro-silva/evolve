@@ -39,11 +39,11 @@ export function createMenus(root: HTMLElement, settings: Settings, actions: Menu
   const button = (label: string, onclick: () => void, className = '') =>
     h('button', { type: 'button', className, onclick }, label)
 
-  function home(slots: SlotInfo[]) {
+  function home(slots: SlotInfo[], apkLink: boolean) {
     const latest = slots
       .filter((s) => saved(s))
       .sort((a, b) => saved(b)!.savedAt - saved(a)!.savedAt)[0]
-    const again = () => home(slots)
+    const again = () => home(slots, apkLink)
     show(
       'home',
       null,
@@ -60,6 +60,7 @@ export function createMenus(root: HTMLElement, settings: Settings, actions: Menu
         : []),
       button(TEXT.options, () => options(again)),
       h('p', { className: 'small' }, TEXT.controls),
+      ...(apkLink ? [h('a', { href: './evolve.apk' }, TEXT.apk)] : []),
     )
   }
 
@@ -134,6 +135,10 @@ export function createMenus(root: HTMLElement, settings: Settings, actions: Menu
       onEscape = null
     },
     /** Volta uma tela, se houver para onde. */
-    escape: () => onEscape?.(),
+    escape(): boolean {
+      if (layer.hidden || !onEscape) return false
+      onEscape()
+      return true
+    },
   }
 }
