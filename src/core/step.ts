@@ -8,6 +8,7 @@ import { feedEveryone, resizePlayer } from './feeding'
 import { baseSpeed, radiusForLevel } from './growth'
 import { sanitizeDir, swim } from './movement'
 import { updateNests } from './nest'
+import { collideRocks } from './rocks'
 import { updateSpawns } from './spawner'
 import { statsOf } from './stats'
 import type { GameEvent, Intent, World } from './types'
@@ -38,6 +39,7 @@ export function step(world: World, intent: Intent): GameEvent[] {
   }
   resolveContacts(world, events)
   collideBlocks(world)
+  collideRocks(world)
   feedEveryone(world, events)
   biteBlocks(world, events)
   resizePlayer(world)

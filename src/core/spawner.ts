@@ -4,6 +4,7 @@ import { clearOfBlocks, isFull, presence } from './abundance'
 import { STEPS_PER_SECOND } from './clock'
 import { viewRadius } from './growth'
 import { between, nextFloat } from './rng'
+import { clearOfRocks, inCalm } from './rocks'
 import type { Npc, SpeciesId, Vec2, World } from './types'
 import { clamp, dist } from './vec'
 import { makeCreature } from './world'
@@ -36,9 +37,9 @@ export function updateSpawns(world: World) {
   spawnFood(world, view)
 }
 
-/** Dentro do mapa e fora de qualquer bloco. */
+/** Dentro do mapa e fora de qualquer bloco ou pedra. */
 const isOpenWater = (world: World, p: Vec2, margin = 0.4) =>
-  Math.hypot(p.x, p.y) < world.map.radius * 0.95 && clearOfBlocks(world, p, margin)
+  Math.hypot(p.x, p.y) < world.map.radius * 0.95 && clearOfBlocks(world, p, margin) && clearOfRocks(world, p, margin)
 
 /** Ponto a uma distância de min a max do centro; `spread` 0,5 espalha por igual na área. */
 function pointAround(world: World, center: Vec2, min: number, max: number, spread = 0.5): Vec2 {
@@ -77,7 +78,8 @@ function spawnCreature(world: World, view: number) {
   const at =
     (giant ? null : crowdPoint(world, hidden)) ??
     ringPoint(world, hidden, Math.max(view * BALANCE.spawnViews, view + radius * 3))
-  if (!at || !isOpenWater(world, at, radius * 1.3) || world.map.nests.some((n) => giant && dist(n.at, at) < n.radius + radius * 2)) return
+  if (!at || !isOpenWater(world, at, radius * 1.3)) return
+  if (giant && (inCalm(world, at, radius) || world.map.nests.some((n) => dist(n.at, at) < n.radius + radius * 2))) return
   world.npcs.push(makeNpc(world, species, at, radius, between(world.rng, -Math.PI, Math.PI)))
 }
 

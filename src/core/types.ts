@@ -97,6 +97,11 @@ export interface Stats {
   jet: { seconds: number; recharge: number } | null
 }
 
+export interface Circle {
+  at: Vec2
+  radius: number
+}
+
 export interface NestDef {
   id: NestId
   at: Vec2
@@ -117,6 +122,10 @@ export interface MapDef {
   id: MapId
   radius: number
   nests: NestDef[]
+  /** Pedras sólidas. */
+  rocks: Circle[]
+  /** Onde o gigante não entra. */
+  calm: Circle | null
   abundances: AbundanceDef[]
 }
 

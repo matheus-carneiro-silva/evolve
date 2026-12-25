@@ -56,6 +56,9 @@ export function createProps(map: MapDef, quality: QualitySettings) {
       const s = 4 + nextFloat(ring) * 5
       put(Math.cos(a) * r, Math.sin(a) * r, -1.5, a, s, s * 0.8, s * 0.7, ROCK, i)
     }
+    map.rocks.forEach(({ at, radius }, i) => {
+      put(at.x, at.y, -1.5, i * 1.9, radius * 1.05, radius, radius * 0.55, ROCK, i)
+    })
     for (const nest of map.nests) {
       const petals = 22
       for (let i = 0; i < petals; i++) {

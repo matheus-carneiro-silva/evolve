@@ -1,6 +1,7 @@
 import { SPECIES } from '../../content/species'
 import { canEngulf } from '../growth'
 import { isProtected } from '../nest'
+import { inCalm } from '../rocks'
 import { statsOf } from '../stats'
 import type { Creature, Food, Npc, World } from '../types'
 import { dist } from '../vec'
@@ -31,7 +32,7 @@ export const nearestPrey = (world: World, c: Npc) =>
   nearest(
     c,
     around(world, c).filter(
-      (o) => canEngulf(c.radius, o.radius) && !(o === world.player && isProtected(world)),
+      (o) => canEngulf(c.radius, o.radius) && !inCalm(world, o.pos) && !(o === world.player && isProtected(world)),
     ),
   )
 
