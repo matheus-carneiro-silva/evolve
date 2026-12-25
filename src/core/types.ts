@@ -42,10 +42,28 @@ export interface BodyPlan {
   parts: PlacedPart[]
 }
 
-export type StatId = 'velocidade' | 'giro' | 'visao'
-export type Effect = { stat: StatId; percent: number }
+/** Os três primeiros valem para o corpo todo; os outros, só para a peça que os traz. */
+export type StatId =
+  | 'velocidade'
+  | 'giro'
+  | 'visao'
+  | 'rendimento'
+  | 'alcance'
+  | 'duracaoJato'
+  | 'recargaJato'
+export type RuleId = 'planar' | 'triturar' | 'sifao' | 'esguicho'
+export type Effect = { stat: 'velocidade' | 'giro' | 'visao'; percent: number }
+
+export interface BonusDef {
+  part: PartId
+  name: string
+  /** Faixa do valor, que é a porcentagem somada. */
+  range?: [number, number]
+  effect: { stat: StatId } | { rule: RuleId }
+}
 
 export interface PartDef {
+  name: string
   group: 'boca' | 'nado' | 'sentido' | 'habilidade'
   /** Onde a peça pode ir: no contorno, nas costas ou nos dois. */
   slots: ('edge' | 'back')[]
@@ -61,6 +79,8 @@ export interface Mouth {
   at: Vec2
   reach: number
   eats: Record<FoodKind, number>
+  /** Puxa a comida solta que estiver perto. */
+  pulls: boolean
 }
 
 /** O que a build faz: multiplicadores sobre o valor básico. */
@@ -73,6 +93,7 @@ export interface Stats {
   /** Maior alvo que engole, em fração do próprio raio. */
   engulf: number
   mouths: Mouth[]
+  rules: ReadonlySet<RuleId>
   jet: { seconds: number; recharge: number } | null
 }
 

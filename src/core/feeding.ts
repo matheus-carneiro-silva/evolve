@@ -28,9 +28,25 @@ export function gain(world: World, kind: FoodKind, foodRadius: number, mouth: Mo
   while (state.level < reached) events.push({ type: 'levelUp', level: ++state.level })
 }
 
+/** O sifão puxa a comida solta que serve para a boca. */
+function siphon(world: World) {
+  const { player, stats, foods } = world
+  for (const m of stats.mouths) {
+    if (!m.pulls) continue
+    const at = mouthPoint(player, m)
+    for (const f of foods) {
+      const d = dist(f.pos, at)
+      if (d < 1e-6 || d > player.radius * BALANCE.siphonReach + f.radius || !m.eats[f.kind]) continue
+      const pull = Math.min(d, player.radius * BALANCE.siphonSpeed * DT)
+      f.pos = { x: f.pos.x + ((at.x - f.pos.x) / d) * pull, y: f.pos.y + ((at.y - f.pos.y) / d) * pull }
+    }
+  }
+}
+
 /** Jogador e presas comem as algas que tocam com a boca. */
 export function feedEveryone(world: World, events: GameEvent[]) {
   const { player } = world
+  if (player.alive) siphon(world)
   world.foodGrid.rebuild(world.foods)
   const eaten = new Set<Food>()
   const bites = (c: Creature) => {

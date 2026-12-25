@@ -5,6 +5,8 @@ export const BALANCE = {
   speedExponent: 0.7,
   /** Segundos para a velocidade acompanhar a intenção. */
   acceleration: 0.4,
+  /** Quantas vezes mais devagar perde velocidade quem plana. */
+  glide: 3,
   /** Giro máximo, em radianos por segundo. */
   turnRate: 5,
   /** Faixa junto da borda em que a correnteza empurra de volta, como fração do raio do mapa. */
@@ -12,6 +14,11 @@ export const BALANCE = {
   /** Crescimento total para chegar aos níveis 2, 3, 4 e 5. */
   levelThresholds: [50, 150, 310, 540],
   engulfRatio: 0.55,
+  /** O mesmo, para quem tritura. */
+  crushRatio: 0.62,
+  /** Sifão: alcance e velocidade com que puxa, em raios. */
+  siphonReach: 1,
+  siphonSpeed: 2,
   fullYieldRatio: 0.15,
   minYield: 0.05,
   /** Constante de tempo, em segundos, da transição de tamanho. */

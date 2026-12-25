@@ -20,11 +20,16 @@ export function step(world: World, intent: Intent): GameEvent[] {
     c.prev = { ...c.pos }
     c.prevAngle = c.angle
   }
-  if (player.alive) swim(player, sanitizeDir(intent.dir), baseSpeed(player.radius) * world.stats.speed, world.stats.turn, map.radius)
+  if (player.alive) {
+    const { speed, turn, rules } = world.stats
+    const fins = { maxSpeed: baseSpeed(player.radius) * speed, turn, glides: rules.has('planar') }
+    swim(player, sanitizeDir(intent.dir), fins, map.radius)
+  }
   const pace = baseSpeed(radiusForLevel(world.state.level))
   for (const c of world.npcs) {
     const { speed, turn } = statsOf(world, c)
-    swim(c, think(world, c), pace * SPECIES[c.species].speedFactor * speed, turn, map.radius)
+    const maxSpeed = pace * SPECIES[c.species].speedFactor * speed
+    swim(c, think(world, c), { maxSpeed, turn }, map.radius)
   }
   resolveContacts(world, events)
   collideBlocks(world)
