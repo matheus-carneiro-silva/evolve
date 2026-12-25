@@ -71,6 +71,17 @@ export interface Creature {
   alive: boolean
 }
 
+export type FoodKind = 'alga' | 'carne'
+
+export interface Food {
+  id: Id
+  kind: FoodKind
+  pos: Vec2
+  radius: number
+  /** Ponto de fartura de onde veio, ou null em água aberta. */
+  source: string | null
+}
+
 export interface World {
   map: MapDef
   rng: Rng
@@ -79,6 +90,7 @@ export interface World {
   nextId: Id
   player: Creature
   state: PlayerState
+  foods: Food[]
 }
 
 export interface Intent {
@@ -86,4 +98,6 @@ export interface Intent {
   ability: boolean
 }
 
-export type GameEvent = { type: 'levelUp'; level: number }
+export type GameEvent =
+  | { type: 'ate'; food: FoodKind; dna: number; growth: number }
+  | { type: 'levelUp'; level: number }

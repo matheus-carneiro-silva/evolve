@@ -30,5 +30,6 @@ export function createWorld(map: MapDef, player: PlayerState, seed: number): Wor
     nextId: 1,
     player: makeCreature(0, 'player', nest.at, radiusForLevel(player.level)),
     state: { ...player },
+    foods: [],
   }
 }
