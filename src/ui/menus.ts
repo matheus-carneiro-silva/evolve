@@ -3,12 +3,14 @@ import type { Settings } from '../platform/settings'
 import { h } from './dom'
 import { TEXT } from './strings'
 
-export type SlotInfo = { slot: Slot; result: LoadResult }
+export type SlotInfo = { slot: Slot; result: LoadResult | { status: 'indisponivel' } }
 
 export interface MenuActions {
   play(slot: Slot, fresh: boolean): void
   resume(): void
   quit(): void
+  leaveUnsaved(): void
+  bench(): void
   change(settings: Settings): void
 }
 
@@ -16,7 +18,7 @@ const saved = ({ result }: SlotInfo) =>
   result.status === 'ok' || result.status === 'recuperado' ? result.data : null
 
 const describe = (info: SlotInfo) => {
-  if (info.result.status === 'ilegivel') return TEXT.brokenSlot
+  if (info.result.status === 'ilegivel' || info.result.status === 'indisponivel') return TEXT.brokenSlot
   const data = saved(info)
   if (!data) return TEXT.emptySlot
   return `${TEXT.level(data.player.level)}, ${new Date(data.savedAt).toLocaleDateString('pt-BR')}`
@@ -58,7 +60,7 @@ export function createMenus(root: HTMLElement, settings: Settings, actions: Menu
             .filter((s) => saved(s) && s !== latest)
             .map((s) => button(`${TEXT.slot(s.slot)}: ${describe(s)}`, () => actions.play(s.slot, false)))
         : []),
-      button(TEXT.options, () => options(again)),
+      button(TEXT.options, () => options(again, true)),
       h('p', { className: 'small' }, TEXT.controls),
       ...(apkLink ? [h('a', { href: './evolve.apk' }, TEXT.apk)] : []),
     )
@@ -90,7 +92,7 @@ export function createMenus(root: HTMLElement, settings: Settings, actions: Menu
     )
   }
 
-  function options(back: () => void) {
+  function options(back: () => void, fromHome = false) {
     const toggle = (key: keyof Settings, label: string, help?: string) => {
       const box = h('input', { type: 'checkbox', checked: settings[key], id: `opcao-${key}` })
       box.onchange = () => {
@@ -111,6 +113,8 @@ export function createMenus(root: HTMLElement, settings: Settings, actions: Menu
       toggle('light', TEXT.light, TEXT.lightHelp),
       toggle('reducedMotion', TEXT.reducedMotion),
       toggle('showFps', TEXT.showFps),
+      // Só no início: abrir o teste recarrega a página.
+      ...(fromHome ? [button(TEXT.bench, actions.bench)] : []),
       button(TEXT.back, back, 'main'),
     )
   }
@@ -126,9 +130,21 @@ export function createMenus(root: HTMLElement, settings: Settings, actions: Menu
     )
   }
 
+  function quitFailed() {
+    show(
+      '',
+      pause,
+      h('h2', {}, TEXT.quitFailedTitle),
+      h('p', {}, TEXT.quitFailed),
+      button(TEXT.back, pause, 'main'),
+      button(TEXT.quitUnsaved, actions.leaveUnsaved, 'danger'),
+    )
+  }
+
   return {
     home,
     pause,
+    quitFailed,
     hide() {
       layer.hidden = true
       panel.replaceChildren()

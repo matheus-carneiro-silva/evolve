@@ -34,13 +34,13 @@ function crowd(world: World) {
       kind: 'alga',
       pos: near(),
       radius: between(world.rng, ...BALANCE.algaRadius),
-      source: null,
     })
 }
 
 /** Cena de medição, aberta com ?cena=fartura. */
 export function runBench(root: HTMLElement, renderer: GameRenderer, start: Quality) {
-  const spot = GOTA.abundances[0]!.at
+  const block = GOTA.abundances[0]!
+  const spot = { x: block.at.x - block.radius * 1.6, y: block.at.y }
   const world = createWorld(GOTA, { body: STARTER_BODY, growth: 0, level: LEVEL, dnaEarned: 0 }, 1)
   world.spawning = false
   world.protectedUntil = Number.MAX_SAFE_INTEGER
@@ -51,7 +51,7 @@ export function runBench(root: HTMLElement, renderer: GameRenderer, start: Quali
   let times: number[] = []
   const readout = h('pre', { className: 'bench' })
   readout.dataset.testid = 'medidas'
-  const toggle = h('button', { type: 'button', className: 'bench-toggle' })
+  const toggle = h('button', { type: 'button' })
   const label = () => (toggle.textContent = quality === 'leve' ? TEXT.benchPretty : TEXT.benchLight)
   toggle.onclick = () => {
     quality = quality === 'leve' ? 'bonito' : 'leve'
@@ -60,7 +60,8 @@ export function runBench(root: HTMLElement, renderer: GameRenderer, start: Quali
     label()
   }
   label()
-  root.append(readout, toggle)
+  const leave = h('button', { type: 'button', onclick: () => location.assign(location.pathname) }, TEXT.benchQuit)
+  root.append(readout, h('div', { className: 'bench-actions' }, leave, toggle))
 
   const clock = new FixedClock()
   let last = performance.now()
@@ -74,8 +75,12 @@ export function runBench(root: HTMLElement, renderer: GameRenderer, start: Quali
     if (times.length > 900) times.shift()
     const { steps, alpha } = clock.advance(elapsed)
     for (let i = 0; i < steps; i++) {
-      const a = world.tick / 200
-      step(world, { dir: { x: Math.cos(a) * 0.5, y: Math.sin(a) * 0.5 }, ability: false })
+      // Dá voltas no bloco, sem encostar, para ele ficar sempre na tela.
+      const { pos } = world.player
+      const out = Math.atan2(pos.y - block.at.y, pos.x - block.at.x)
+      const pull = (block.radius * 1.7 - Math.hypot(pos.x - block.at.x, pos.y - block.at.y)) * 0.2
+      const dir = { x: Math.cos(out) * pull - Math.sin(out) * 0.4, y: Math.sin(out) * pull + Math.cos(out) * 0.4 }
+      step(world, { dir, ability: false })
     }
     crowd(world)
     renderer.draw(world, alpha, now / 1000)
@@ -84,7 +89,7 @@ export function runBench(root: HTMLElement, renderer: GameRenderer, start: Quali
     const mean = times.reduce((a, b) => a + b, 0) / times.length
     const slow = [...times].sort((a, b) => b - a)[Math.floor(times.length / 100)]!
     const { calls, triangles } = renderer.stats()
-    readout.textContent = TEXT.bench({
+    readout.textContent = TEXT.benchReport({
       light: quality === 'leve',
       fps: Math.round(1000 / mean),
       worst: Math.round(1000 / slow),

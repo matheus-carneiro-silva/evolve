@@ -63,6 +63,8 @@ async function start() {
     play: (slot, fresh) => void play(slot, fresh),
     resume,
     quit: () => void quit(),
+    leaveUnsaved: () => void leave(),
+    bench: () => location.assign('?cena=fartura'),
     change(next) {
       renderer.setQuality(next.light ? 'leve' : 'bonito')
       renderer.setReducedMotion(next.reducedMotion)
@@ -76,20 +78,26 @@ async function start() {
     return createWorld(GOTA, player, Date.now() | 0, saved?.at.nest)
   }
 
+  /** Um espaço que falha ao ler não esconde os outros, e nunca passa por vazio. */
   async function readSlots(): Promise<SlotInfo[]> {
-    return Promise.all(SLOTS.map(async (slot) => ({ slot, result: await store.load(slot) })))
+    const results = await Promise.allSettled(SLOTS.map((slot) => store.load(slot)))
+    return results.map((r, i) => ({
+      slot: SLOTS[i]!,
+      result: r.status === 'fulfilled' ? r.value : { status: 'indisponivel' },
+    }))
   }
 
   async function home() {
     screen = 'inicio'
     hud.visible(false)
-    try {
-      const slots = await readSlots()
-      menus.home(slots, apkLink)
-      const broken = slots.find((s) => s.result.status === 'ilegivel')
-      if (broken) hud.notice(TEXT.unreadable(broken.slot), 12)
-    } catch {
-      menus.home(SLOTS.map((slot) => ({ slot, result: { status: 'vazio' } })), apkLink)
+    let slots = await readSlots()
+    const blocked = slots.every((s) => s.result.status === 'indisponivel')
+    // Sem armazenamento nenhum, não há jogo guardado para proteger.
+    if (blocked) slots = slots.map(({ slot }) => ({ slot, result: { status: 'vazio' } }))
+    menus.home(slots, apkLink)
+    const broken = slots.find((s) => s.result.status === 'ilegivel')
+    if (broken) hud.notice(TEXT.unreadable(broken.slot), 12)
+    if (blocked) {
       storageWarned = true
       hud.notice(TEXT.noStorage, 12)
     }
@@ -104,11 +112,12 @@ async function start() {
     hud.visible(true)
     if (loaded?.status === 'recuperado') hud.notice(TEXT.recovered)
     void navigator.storage?.persist?.().catch(() => {})
-    save()
+    void save()
   }
 
-  function save(): Promise<void> {
-    if (!game) return Promise.resolve()
+  /** Devolve se o progresso ficou guardado. Avisa só na primeira de várias falhas seguidas. */
+  async function save(): Promise<boolean> {
+    if (!game) return true
     const data: SaveV1 = {
       version: 1,
       savedAt: Date.now(),
@@ -121,10 +130,15 @@ async function start() {
       at: { map: world.map.id, nest: world.lastNest },
       finished: false,
     }
-    return store.save(game.slot, data).catch(() => {
+    try {
+      await store.save(game.slot, data)
+      storageWarned = false
+      return true
+    } catch {
       if (!storageWarned) hud.notice(TEXT.saveFailed)
       storageWarned = true
-    })
+      return false
+    }
   }
 
   function pause() {
@@ -142,7 +156,11 @@ async function start() {
   }
 
   async function quit() {
-    await save()
+    if (await save()) await leave()
+    else menus.quitFailed()
+  }
+
+  async function leave() {
     game = null
     world = freshWorld()
     await home()

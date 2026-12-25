@@ -56,10 +56,11 @@ function desire(world: World, c: Npc): [AiState, Vec2 | null] {
   return alga ? ['comer', { ...alga.pos }] : followScent(world, c)
 }
 
-/** Nada até a fartura mais próxima; já dentro dela, passeia. */
+/** Nada até o bloco de fartura mais próximo. Quem caça para em volta, onde está a multidão. */
 function followScent(world: World, c: Npc): [AiState, Vec2 | null] {
   const spot = scentOf(world, c.pos)
-  if (!spot || dist(spot.at, c.pos) < spot.radius * 0.6) return ['passear', null]
+  const hunter = SPECIES[c.species].diet === 'carne'
+  if (!spot || (hunter && dist(spot.at, c.pos) < spot.radius * 1.8)) return ['passear', null]
   return ['fartura', { ...spot.at }]
 }
 

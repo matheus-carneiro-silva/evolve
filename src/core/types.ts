@@ -35,9 +35,9 @@ export interface NestDef {
 export interface AbundanceDef {
   id: string
   at: Vec2
+  /** Raio médio do bloco. */
   radius: number
   kind: 'algas' | 'carcaca'
-  capacity: number
   crowd: number
   regrowSeconds: number
 }
@@ -71,6 +71,8 @@ export interface Creature {
   prevAngle: number
   radius: number
   alive: boolean
+  /** Passo até o qual mastiga a última mordida no bloco. */
+  chewUntil: number
 }
 
 export type AiState = 'passear' | 'comer' | 'fartura' | 'cacar' | 'fugir'
@@ -89,8 +91,13 @@ export interface Mind {
 
 export interface AbundanceState {
   id: string
-  /** Pedaços que ainda restam, contando os que já estão na água. */
-  stock: number
+  /** Grade do bloco: distância de cada casa até a superfície, positiva dentro. */
+  depth: number[]
+  /** Casas sólidas do bloco inteiro e as que ainda restam. */
+  whole: number
+  solid: number
+  /** Mordidas desde que cresceu. */
+  bites: number
   phase: 'cheio' | 'esgotado'
   /** Segundos seguidos com o jogador longe. */
   awayFor: number
@@ -116,8 +123,6 @@ export interface Food {
   kind: FoodKind
   pos: Vec2
   radius: number
-  /** Ponto de fartura de onde veio, ou null em água aberta. */
-  source: string | null
 }
 
 export interface World {

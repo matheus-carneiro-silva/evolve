@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { growTo, hold, newGame, player, tick } from './helpers'
+import { growTo, newGame, player, swimRight, tick } from './helpers'
 
 test.beforeEach(({ page }) => {
   page.on('pageerror', (e) => {
@@ -9,9 +9,7 @@ test.beforeEach(({ page }) => {
 
 test('abre, começa um jogo e nada', async ({ page }) => {
   await newGame(page)
-  const before = await player(page)
-  await hold(page, 0.95, 0.5, 2000)
-  expect((await player(page)).x).toBeGreaterThan(before.x + 1)
+  await swimRight(page)
   await expect(page.getByText('Nível 1')).toBeVisible()
 })
 
@@ -75,8 +73,7 @@ test('sem armazenamento dá para jogar, com aviso', async ({ page }) => {
   )
   await newGame(page)
   await expect(page.getByRole('status')).toContainText('não vai ficar salvo')
-  await hold(page, 0.95, 0.5, 600)
-  expect(await tick(page)).toBeGreaterThan(5)
+  await swimRight(page)
 })
 
 test('opções ficam guardadas e a pausa abre com Esc', async ({ page }) => {
@@ -123,4 +120,66 @@ test('dá para usar a pausa mesmo logo depois de ser engolido', async ({ page })
     [box.x + box.width / 2, box.y + box.height / 2],
   )
   expect(top).toBe('Continuar nadando')
+})
+
+test('salvar e sair com o armazenamento cheio avisa e não descarta o jogo', async ({ page }) => {
+  await page.addInitScript(() => {
+    Storage.prototype.setItem = () => {
+      throw new DOMException('cheio', 'QuotaExceededError')
+    }
+  })
+  await newGame(page)
+  await growTo(page, 2)
+  await page.getByRole('button', { name: 'Pausar' }).click()
+  await page.getByRole('button', { name: 'Salvar e sair' }).click()
+  await expect(page.getByText(/progresso desde o último salvamento/)).toBeVisible()
+  await page.getByRole('button', { name: 'Voltar' }).click()
+  await page.getByRole('button', { name: 'Continuar nadando' }).click()
+  await expect(page.getByText('Nível 2')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Salvar e sair' }).click()
+  await page.getByRole('button', { name: 'Sair sem salvar' }).click()
+  await expect(page.getByRole('heading', { name: 'Evolve' })).toBeVisible()
+})
+
+test('se um espaço não puder ser lido, os outros aparecem e ele pede confirmação', async ({ page }) => {
+  await newGame(page)
+  await growTo(page, 2)
+  await page.addInitScript(() => {
+    const read = Storage.prototype.getItem
+    Storage.prototype.getItem = function (key) {
+      if (key.startsWith('evolve.save.2')) throw new Error('falha de leitura')
+      return read.call(this, key)
+    }
+  })
+  await page.reload()
+  await expect(page.getByRole('button', { name: /^Continuar.*Nível 2/ })).toBeVisible()
+  await page.getByRole('button', { name: 'Novo jogo' }).click()
+  await page.getByRole('button', { name: /Espaço 2/ }).click()
+  await expect(page.getByText(/Isso apaga/)).toBeVisible()
+})
+
+test('avisos durante o jogo não cobrem o botão de pausa', async ({ page }) => {
+  await newGame(page)
+  await growTo(page, 2)
+  await page.reload()
+  await page.getByRole('button', { name: /^Continuar/ }).click()
+  await page.getByRole('button', { name: 'Pausar' }).waitFor()
+  await page.evaluate(() => {
+    const notice = document.querySelector('.notice')!
+    notice.textContent = 'aviso'
+    notice.classList.add('on')
+  })
+  await page.waitForTimeout(400)
+  const box = (await page.locator('.notice').boundingBox())!
+  expect(box.y).toBeGreaterThan(page.viewportSize()!.height / 2)
+})
+
+test('dá para abrir o teste de desempenho pelas opções e voltar', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Opções' }).click()
+  await page.getByRole('button', { name: 'Testar desempenho' }).click()
+  await expect(page.getByTestId('medidas')).toContainText('quadros/s')
+  await page.getByRole('button', { name: 'Sair do teste' }).click()
+  await expect(page.getByRole('heading', { name: 'Evolve' })).toBeVisible()
 })

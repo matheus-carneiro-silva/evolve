@@ -1,9 +1,10 @@
 import { BALANCE } from '../content/balance'
 import { SPECIES } from '../content/species'
+import { bodyCircles } from './abundance'
 import { efficiency, gain, mouthTouches } from './feeding'
 import { canEngulf } from './growth'
 import { isProtected, killPlayer } from './nest'
-import type { Creature, GameEvent, Vec2, World } from './types'
+import type { Creature, GameEvent, World } from './types'
 
 /** Quem tem boca e tamanho para isso engole; os demais se empurram. */
 export function resolveContacts(world: World, events: GameEvent[]) {
@@ -36,20 +37,14 @@ function tryEngulf(world: World, eater: Creature, target: Creature, events: Game
   return true
 }
 
-const circles = (c: Creature): Vec2[] =>
-  [-1, 0, 1].map((i) => ({
-    x: c.pos.x + Math.cos(c.angle) * c.radius * BALANCE.bodyCircleOffset * i,
-    y: c.pos.y + Math.sin(c.angle) * c.radius * BALANCE.bodyCircleOffset * i,
-  }))
-
 /** Separa dois corpos sobrepostos; o mais leve se afasta mais. */
 function push(a: Creature, b: Creature) {
   const limit = (a.radius + b.radius) * BALANCE.bodyCircleRadius
   let depth = 0
   let nx = 1
   let ny = 0
-  for (const p of circles(a))
-    for (const q of circles(b)) {
+  for (const p of bodyCircles(a))
+    for (const q of bodyCircles(b)) {
       const d = Math.hypot(q.x - p.x, q.y - p.y)
       if (limit - d <= depth) continue
       depth = limit - d

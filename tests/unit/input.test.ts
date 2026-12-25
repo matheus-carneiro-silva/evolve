@@ -82,3 +82,13 @@ test('perder o foco com tecla ou dedo pressionado para tudo', () => {
   fire(win, 'blur')
   expect(size()).toBe(0)
 })
+
+test('soltar as teclas para a criatura, mesmo com o mouse parado na tela', () => {
+  mouse('pointermove', 390, 400)
+  fire(win, 'keydown', { code: 'ArrowLeft' })
+  expect(input.read().dir.x).toBe(-1)
+  fire(win, 'keyup', { code: 'ArrowLeft' })
+  expect(size()).toBe(0)
+  mouse('pointermove', 380, 400)
+  expect(input.read().dir.x).toBe(1)
+})

@@ -1,10 +1,10 @@
 import { BALANCE } from '../content/balance'
 import { SPECIES } from '../content/species'
-import { coreRadius, isFull, presence } from './abundance'
+import { clearOfBlocks, isFull, presence } from './abundance'
 import { STEPS_PER_SECOND } from './clock'
 import { viewRadius } from './growth'
 import { between, nextFloat } from './rng'
-import type { AbundanceDef, Npc, SpeciesId, Vec2, World } from './types'
+import type { Npc, SpeciesId, Vec2, World } from './types'
 import { clamp, dist } from './vec'
 import { makeCreature } from './world'
 
@@ -36,7 +36,9 @@ export function updateSpawns(world: World) {
   spawnFood(world, view)
 }
 
-const insideMap = (world: World, p: Vec2) => Math.hypot(p.x, p.y) < world.map.radius * 0.95
+/** Dentro do mapa e fora de qualquer bloco. */
+const isOpenWater = (world: World, p: Vec2, margin = 0.4) =>
+  Math.hypot(p.x, p.y) < world.map.radius * 0.95 && clearOfBlocks(world, p, margin)
 
 /** Ponto a uma distância de min a max do centro; `spread` 0,5 espalha por igual na área. */
 function pointAround(world: World, center: Vec2, min: number, max: number, spread = 0.5): Vec2 {
@@ -50,16 +52,16 @@ function pointAround(world: World, center: Vec2, min: number, max: number, sprea
 function ringPoint(world: World, min: number, max: number): Vec2 | null {
   for (let i = 0; i < 6; i++) {
     const p = pointAround(world, world.player.pos, min, max)
-    if (insideMap(world, p)) return p
+    if (isOpenWater(world, p)) return p
   }
   return null
 }
 
-/** Ponto na fartura, desde que fora da tela. */
+/** Ponto em volta do bloco, desde que fora da tela. */
 function crowdPoint(world: World, hidden: number): Vec2 | null {
   const spot = world.map.abundances.find((a) => presence(world, a) > 0)
   if (!spot || nextFloat(world.rng) > 0.6) return null
-  const p = pointAround(world, spot.at, 0, spot.radius)
+  const p = pointAround(world, spot.at, spot.radius * 1.2, spot.radius * 2.4)
   return dist(p, world.player.pos) > hidden ? p : null
 }
 
@@ -75,7 +77,7 @@ function spawnCreature(world: World, view: number) {
   const at =
     (giant ? null : crowdPoint(world, hidden)) ??
     ringPoint(world, hidden, Math.max(view * BALANCE.spawnViews, view + radius * 3))
-  if (!at || world.map.nests.some((n) => giant && dist(n.at, at) < n.radius + radius * 2)) return
+  if (!at || !isOpenWater(world, at, radius * 1.3) || world.map.nests.some((n) => giant && dist(n.at, at) < n.radius + radius * 2)) return
   world.npcs.push(makeNpc(world, species, at, radius, between(world.rng, -Math.PI, Math.PI)))
 }
 
@@ -90,23 +92,21 @@ function pickPrey(world: World): readonly [SpeciesId, number] {
   return [species.id, clamp(wanted, ...species.radius)]
 }
 
-function addAlga(world: World, pos: Vec2, source: string | null) {
+function addAlga(world: World, pos: Vec2) {
   if (world.foods.length >= BALANCE.maxFoods) return
   const radius = between(world.rng, ...BALANCE.algaRadius)
-  world.foods.push({ id: world.nextId++, kind: 'alga', pos, radius, source })
+  world.foods.push({ id: world.nextId++, kind: 'alga', pos, radius })
 }
 
 function spawnFood(world: World, view: number) {
-  const loose = world.foods.filter((f) => f.source === null).length
-  const missing = BALANCE.openWaterFoods - loose
+  const missing = BALANCE.openWaterFoods - world.foods.length
   // No começo, enche também a área visível; depois, só fora da tela.
   const first = world.tick === 0
   const min = first ? world.player.radius * 3 : view * 1.05
   for (let i = 0; i < (first ? missing : Math.min(missing, 3)); i++) {
     const pos = crumbPoint(world, view) ?? ringPoint(world, min, view * BALANCE.spawnViews)
-    if (pos) addAlga(world, pos, null)
+    if (pos) addAlga(world, pos)
   }
-  for (const spot of world.map.abundances) fillAbundance(world, spot, view)
 }
 
 /** Migalha perto de uma fartura, mais comum quanto mais perto dela. */
@@ -115,22 +115,5 @@ function crumbPoint(world: World, view: number): Vec2 | null {
   if (!spot || nextFloat(world.rng) > BALANCE.crumbShare) return null
   const p = pointAround(world, spot.at, spot.radius, spot.radius * BALANCE.abundanceScent, 1)
   const d = dist(p, world.player.pos)
-  return insideMap(world, p) && d > view * 1.05 && d < view * BALANCE.spawnViews ? p : null
-}
-
-/** Mantém o miolo da fartura cheio. À vista do jogador, brota devagar. */
-function fillAbundance(world: World, spot: AbundanceDef, view: number) {
-  if (!isFull(world, spot) || presence(world, spot) === 0) return
-  const core = coreRadius(spot, view)
-  const openDensity = BALANCE.openWaterFoods / (view * BALANCE.spawnViews) ** 2
-  const stock = world.abundances.find((a) => a.id === spot.id)!.stock
-  const wanted = Math.min(stock, Math.round(openDensity * BALANCE.abundanceDensity * core ** 2))
-  let missing = wanted - world.foods.filter((f) => f.source === spot.id).length
-  for (let i = 0; i < 6 && missing > 0; i++) {
-    const p = pointAround(world, spot.at, 0, core)
-    const visible = dist(p, world.player.pos) < view * 1.05
-    if (visible && world.tick % 30 !== 0 && world.tick > 0) continue
-    addAlga(world, p, spot.id)
-    missing--
-  }
+  return isOpenWater(world, p) && d > view * 1.05 && d < view * BALANCE.spawnViews ? p : null
 }

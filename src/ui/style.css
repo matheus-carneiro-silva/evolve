@@ -210,7 +210,6 @@ button.quiet {
   opacity: 1;
   transform: translate(-50%, 0);
 }
-.menu.home ~ .notice,
 .menu:not([hidden]) ~ .notice {
   bottom: auto;
   top: calc(16px + env(safe-area-inset-top));
@@ -248,7 +247,11 @@ button.quiet {
   font-variant-numeric: tabular-nums;
   pointer-events: none;
 }
-.bench-toggle {
+.bench-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: end;
+  gap: 12px;
   position: fixed;
   right: calc(16px + env(safe-area-inset-right));
   bottom: calc(16px + env(safe-area-inset-bottom));

@@ -38,14 +38,15 @@ export const BALANCE = {
   openWaterFoods: 45,
   /** Começo tranquilo: tempo até o primeiro gigante, a cada vez que se abre o jogo. */
   giantGraceSeconds: 40,
-  /** Densidade de comida na fartura em relação à água aberta. */
-  abundanceDensity: 6.5,
-  /** A comida se concentra no miolo do ponto, até este múltiplo da tela. */
-  abundanceCoreViews: 1.2,
-  /** Abaixo desta fração do estoque, o ponto se esgota. */
-  abundanceEmpty: 0.1,
+  /** Miolo duro, que não se come, como fração do raio do bloco. */
+  blockCore: 0.3,
+  /** Tempo entre mordidas e tamanho do pedaço, em raios de quem morde. */
+  biteSeconds: 0.5,
+  biteSize: 0.95,
+  /** Abaixo desta fração do bloco, o ponto se esgota. */
+  abundanceEmpty: 0.15,
   /** Até quantos raios do ponto chegam as migalhas e o cheiro. */
-  abundanceScent: 3,
+  abundanceScent: 5,
   /** Parte da comida solta que cai como migalha quando há um ponto perto. */
   crumbShare: 0.35,
   algaRadius: [0.15, 0.3] as [number, number],

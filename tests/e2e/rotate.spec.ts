@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { hold, newGame, player } from './helpers'
+import { newGame, swimRight } from './helpers'
 
 test('girar o celular no meio do jogo mantém imagem e controles', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 780 })
@@ -12,9 +12,6 @@ test('girar o celular no meio do jogo mantém imagem e controles', async ({ page
   expect(drawn).toBeCloseTo(2, 1)
   await expect(page.getByRole('button', { name: 'Pausar' })).toBeInViewport({ ratio: 1 })
 
-  const before = await player(page)
-  await hold(page, 0.95, 0.5, 1500)
-  const after = await player(page)
-  expect(after.x - before.x).toBeGreaterThan(1)
-  expect(Math.abs(after.y - before.y)).toBeLessThan(after.x - before.x)
+  const moved = await swimRight(page)
+  expect(Math.abs(moved.y)).toBeLessThan(moved.x)
 })

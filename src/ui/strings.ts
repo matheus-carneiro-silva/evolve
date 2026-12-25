@@ -9,6 +9,9 @@ export const TEXT = {
   paused: 'Pausa',
   resume: 'Continuar nadando',
   quit: 'Salvar e sair',
+  quitFailedTitle: 'Não consegui salvar',
+  quitFailed: 'Se sair agora, você perde o progresso desde o último salvamento.',
+  quitUnsaved: 'Sair sem salvar',
   chooseSlot: 'Onde guardar este jogo?',
   slot: (n: number) => `Espaço ${n}`,
   emptySlot: 'vazio',
@@ -32,9 +35,11 @@ export const TEXT = {
   noWebgl: 'Este aparelho não conseguiu abrir o 3D do jogo. Tente atualizar o navegador.',
   endOfVersion: 'Nível 5! Por enquanto a jornada vai até aqui. Continue nadando à vontade.',
   eaten: 'Você virou lanche',
+  bench: 'Testar desempenho',
+  benchQuit: 'Sair do teste',
   benchLight: 'Testar modo leve',
   benchPretty: 'Testar modo bonito',
-  bench: (m: {
+  benchReport: (m: {
     light: boolean
     fps: number
     worst: number

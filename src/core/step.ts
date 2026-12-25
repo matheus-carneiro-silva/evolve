@@ -1,5 +1,5 @@
 import { SPECIES } from '../content/species'
-import { updateAbundance } from './abundance'
+import { biteBlocks, collideBlocks, updateAbundance } from './abundance'
 import { think } from './ai/behaviors'
 import { resolveContacts } from './contact'
 import { feedEveryone, resizePlayer } from './feeding'
@@ -23,7 +23,9 @@ export function step(world: World, intent: Intent): GameEvent[] {
   const pace = baseSpeed(radiusForLevel(world.state.level))
   for (const c of world.npcs) swim(c, think(world, c), pace * SPECIES[c.species].speedFactor, map.radius)
   resolveContacts(world, events)
+  collideBlocks(world)
   feedEveryone(world, events)
+  biteBlocks(world, events)
   resizePlayer(world)
   updateNests(world, events)
   world.tick++

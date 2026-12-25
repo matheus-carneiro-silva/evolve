@@ -49,10 +49,6 @@ export function feedEveryone(world: World, events: GameEvent[]) {
   }
   if (!eaten.size) return
   world.foods = world.foods.filter((f) => !eaten.has(f))
-  for (const food of eaten) {
-    const source = world.abundances.find((a) => a.id === food.source)
-    if (source) source.stock = Math.max(0, source.stock - 1)
-  }
 }
 
 export function resizePlayer(world: World) {

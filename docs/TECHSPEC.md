@@ -196,15 +196,16 @@ A reposição mantém cerca de **10 criaturas** na região ativa em água aberta
 
 ```ts
 interface AbundanceDef { id: string; at: Vec2; radius: number
-  kind: 'algas' | 'carcaca'; capacity: number; crowd: number; regrowSeconds: number }
+  kind: 'algas' | 'carcaca'; crowd: number; regrowSeconds: number }
 ```
 
 - **Densidade:** `crowd` multiplica a população local: 1,8 no primeiro ponto da Gota, 3 nos demais, sempre dentro do limite de 60.
 - **Composição:** algas atraem 60% herbívoros e 40% caçadores; carcaças invertem.
-- **Comida:** de 5 a 8 vezes a densidade da água aberta. O estoque é único: cada pedaço comido, por qualquer um, sai dele.
-- **Esgotou:** com menos de 10%, a multidão se dispersa. Só volta a crescer com o jogador longe, em 180 s.
-- **Pistas:** migalhas saem do ponto até 3 vezes o raio dele, e as criaturas passam a preferi-lo quando têm fome.
-- O estoque não é salvo; reabrir o jogo refaz os pontos.
+- **Comida:** o ponto é um bloco sólido só, de raio 9 na Gota, que se come às mordidas. O `core` guarda uma grade de 96 × 96 casas com a distância de cada uma até a superfície; morder tira dela um círculo, e a colisão e o desenho leem a mesma grade.
+- **Mordida:** uma a cada 0,5 s, com 0,95 do raio de quem morde. Cada uma vale uma porção inteira para o jogador. Presas com fome também roem.
+- **Esgotou:** com menos de 15% do bloco, os restos se desmancham, fica o miolo seco e a multidão se dispersa. Só volta a crescer com o jogador longe, em 180 s.
+- **Pistas:** migalhas saem do ponto até 5 vezes o raio dele, e as criaturas passam a preferi-lo quando têm fome.
+- O tamanho do bloco não é salvo; reabrir o jogo refaz os pontos.
 
 ## 9. Mapas, perigos e ninhos
 

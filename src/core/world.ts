@@ -1,3 +1,4 @@
+import { newBlock } from './abundance'
 import { Grid } from './grid'
 import { radiusForLevel } from './growth'
 import type { Creature, MapDef, NestId, PlayerState, Vec2, World } from './types'
@@ -19,6 +20,7 @@ export function makeCreature(
     prevAngle: angle,
     radius,
     alive: true,
+    chewUntil: 0,
   }
 }
 
@@ -33,7 +35,7 @@ export function createWorld(map: MapDef, player: PlayerState, seed: number, nest
     state: { ...player },
     npcs: [],
     foods: [],
-    abundances: map.abundances.map((a) => ({ id: a.id, stock: a.capacity, phase: 'cheio', awayFor: 0 })),
+    abundances: map.abundances.map(newBlock),
     creatureGrid: new Grid(4),
     foodGrid: new Grid(4),
     spawning: true,

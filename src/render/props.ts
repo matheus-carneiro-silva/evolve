@@ -10,8 +10,6 @@ const DUST = { tint: rgb('#d6fff0'), tint2: rgb('#d6fff0') }
 const ROCK = { tint: rgb('#3f5a5c'), tint2: rgb('#6d8478') }
 const NEST = { tint: rgb('#f7a8b8'), tint2: rgb('#ffe3c2') }
 const PEARL = { tint: rgb('#fff6da'), tint2: rgb('#ffd9a0') }
-const BED = { tint: rgb('#2f7a55'), tint2: rgb('#5aa868') }
-const WITHERED = { tint: rgb('#4a5f4c'), tint2: rgb('#6d7a5e') }
 
 interface Floating {
   x: number
@@ -21,7 +19,7 @@ interface Floating {
   phase: number
 }
 
-/** Tudo que não é criatura: comida, ninho, fartura, borda, partículas e formas ao fundo. */
+/** Tudo que não é criatura: comida, ninho, borda, partículas e formas ao fundo. */
 export function createProps(map: MapDef, quality: QualitySettings) {
   const rng = { state: 20 }
   const random = () => nextFloat(rng)
@@ -36,7 +34,7 @@ export function createProps(map: MapDef, quality: QualitySettings) {
   const deep = blobBatch(soft, quality.blobs, 24)
   const dust = blobBatch(soft, quality.dust, 5)
   const food = blobBatch(shiny, 250, quality.foodSegments)
-  const scenery = blobBatch(soft, 260, quality.scenerySegments)
+  const scenery = blobBatch(soft, 160, quality.scenerySegments)
   const born = new Map<number, number>()
 
   const wrap = (unit: number, center: number, span: number) => {
@@ -45,7 +43,7 @@ export function createProps(map: MapDef, quality: QualitySettings) {
   }
 
   /** Desenha só o cenário perto da tela. */
-  function drawScenery(world: World, center: { x: number; y: number }, view: number) {
+  function drawScenery(center: { x: number; y: number }, view: number) {
     scenery.begin()
     const put = (x: number, y: number, z: number, angle: number, sx: number, sy: number, sz: number, look: object, i: number) => {
       if (Math.hypot(x - center.x, y - center.y) < view * 1.3 + sx) scenery.add(x, y, z, angle, sx, sy, sz, { ...look, phase: [i] })
@@ -66,15 +64,6 @@ export function createProps(map: MapDef, quality: QualitySettings) {
         const y = nest.at.y + Math.sin(a) * nest.radius
         put(x, y, -2, a, 1.5, 0.95, 0.8, NEST, i)
         if (i % 2) put(x + Math.cos(a) * 1.5, y + Math.sin(a) * 1.5, -1.4, a, 0.38, 0.38, 0.38, PEARL, i)
-      }
-    }
-    for (const spot of map.abundances) {
-      const full = world.abundances.find((s) => s.id === spot.id)?.phase === 'cheio'
-      for (let i = 0; i < 46; i++) {
-        const a = i * 2.399
-        const r = spot.radius * Math.sqrt((i + 0.5) / 46)
-        const s = 2 + nextFloat(ring) * 2.2
-        put(spot.at.x + Math.cos(a) * r, spot.at.y + Math.sin(a) * r, -7 - s * 0.6, a, s, s * 0.7, s * 0.6, full ? BED : WITHERED, i)
       }
     }
     scenery.end()
@@ -118,7 +107,7 @@ export function createProps(map: MapDef, quality: QualitySettings) {
         const alive = new Set(world.foods.map((f) => f.id))
         for (const id of born.keys()) if (!alive.has(id)) born.delete(id)
       }
-      drawScenery(world, center, view)
+      drawScenery(center, view)
     },
     dispose() {
       for (const b of [deep, dust, food, scenery]) b.dispose()

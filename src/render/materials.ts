@@ -1,4 +1,5 @@
 import { Color, DoubleSide, ShaderMaterial, Vector2, Vector3 } from 'three'
+import type { Texture } from 'three'
 
 /** Valores comuns a todos os materiais, atualizados uma vez por quadro. */
 export const shared = {
@@ -31,6 +32,16 @@ const LIGHT = /* glsl */ `
     col += (base * 0.45 + vec3(0.2, 0.36, 0.32)) * pow(edge, 2.6) * 0.8;
     float shine = max(dot(n, normalize(SUN + view)), 0.0);
     return col + vec3(1.0, 0.98, 0.9) * (pow(shine, 80.0) * 0.9 + pow(shine, 12.0) * 0.12) * gloss;
+  }`
+
+/** Altura do bloco a partir da distância até a superfície: beirada redonda e topo ondulado. */
+const BLOCK = /* glsl */ `
+  uniform sampler2D uMap; uniform float uReach;
+  vec2 depths(vec2 p) { return texture2D(uMap, p / (2.0 * uReach) + 0.5).rg; }  // agora, inteiro
+  float height(vec2 p) {
+    float t = clamp(depths(p).x / 1.6, 0.0, 1.0);
+    float lumps = 0.3 * sin(p.x * 1.2 + sin(p.y * 0.9)) * sin(p.y * 1.1 + 0.6);
+    return -0.9 + (2.2 + lumps) * sqrt(1.0 - (1.0 - t) * (1.0 - t));
   }`
 
 /** Criaturas: corpo gelatinoso com listras ou pintas, tudo animado no shader. */
@@ -119,6 +130,47 @@ export const blobMaterial = (gloss: number, stripes: number) =>
       void main() {
         float band = smoothstep(-0.15, 0.15, sin(vLocal.y * 7.0 + sin(vLocal.x * 5.0)));
         vec3 col = wet(mix(vA, vB, mix(0.25 + 0.35 * vLocal.y, band * 0.6, uStripes)), normalize(vNormal), normalize(cameraPosition - vWorld), uGloss);
+        gl_FragColor = vec4(murk(col, vWorld), 1.0);
+      }`,
+  })
+
+/** Bloco de fartura: casca folhosa por fora e polpa clara onde morderam. A forma vem do mapa de profundidade. */
+export const blockMaterial = (map: Texture, reach: number, cell: number) =>
+  new ShaderMaterial({
+    uniforms: {
+      ...shared,
+      uMap: { value: map },
+      uReach: { value: reach },
+      uCell: { value: cell },
+      uDry: { value: 0 },
+    },
+    vertexShader: /* glsl */ `
+      ${BLOCK}
+      varying vec3 vWorld; varying vec2 vAt;
+      void main() {
+        vAt = position.xy;
+        vec4 world = modelMatrix * vec4(position.xy, height(position.xy), 1.0);
+        vWorld = world.xyz;
+        gl_Position = projectionMatrix * viewMatrix * world;
+      }`,
+    fragmentShader: /* glsl */ `
+      ${BLOCK}
+      varying vec3 vWorld; varying vec2 vAt; uniform float uDry, uCell;
+      ${FOG}
+      ${LIGHT}
+      void main() {
+        vec2 d = depths(vAt);
+        if (d.x < 0.0) discard;
+        vec2 e = vec2(uCell, 0.0);
+        vec3 n = normalize(vec3(height(vAt - e) - height(vAt + e), height(vAt - e.yx) - height(vAt + e.yx), 2.0 * uCell));
+        float wave = sin(vAt.x * 1.1 + sin(vAt.y * 0.8) * 1.4) + sin(vAt.y * 1.3 + sin(vAt.x * 0.7) * 1.2);
+        float vein = smoothstep(0.28, 0.0, abs(wave));
+        vec3 skin = mix(vec3(0.33, 0.63, 0.24), vec3(0.62, 0.84, 0.38), vein * 0.55);
+        float grain = 0.5 + 0.5 * sin(vAt.x * 7.0 + sin(vAt.y * 9.0)) * sin(vAt.y * 8.0);
+        vec3 pulp = mix(vec3(0.86, 0.9, 0.5), vec3(1.0, 0.98, 0.76), grain);
+        float bitten = smoothstep(0.02, 0.3, d.y - d.x) * smoothstep(1.0, 0.45, d.x);
+        vec3 base = mix(mix(skin, pulp, bitten), vec3(0.36, 0.38, 0.27), uDry * 0.85);
+        vec3 col = wet(base, n, normalize(cameraPosition - vWorld), 0.55 * (1.0 - uDry));
         gl_FragColor = vec4(murk(col, vWorld), 1.0);
       }`,
   })

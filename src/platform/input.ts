@@ -59,6 +59,8 @@ export function createInput(el: HTMLElement, win: Window = window): Input {
   const keydown = (e: KeyboardEvent) => {
     if (e.code in KEYS) {
       pressed.add(e.code)
+      // Vale o último dispositivo usado: o mouse só volta a guiar quando se mexer.
+      stop()
       e.preventDefault()
     } else if (e.code === 'Space' && !e.repeat) ability = true
   }

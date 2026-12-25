@@ -24,7 +24,7 @@ test('morto não come, não anda e não morre de novo', () => {
   w.player.pos = { x: 0, y: 0 }
   put(w, 'bocarra', { x: -4.4, y: 0 }, 3.6, 0)
   run(w, 1 / 60)
-  w.foods = [{ id: 9, kind: 'alga', pos: { x: 0.7, y: 0 }, radius: 0.2, source: null }]
+  w.foods = [{ id: 9, kind: 'alga', pos: { x: 0.7, y: 0 }, radius: 0.2 }]
   expect(run(w, 0.5, EAST).filter((e) => e.type !== 'died')).toEqual([])
   expect(w.player.pos).toEqual({ x: 0, y: 0 })
 })

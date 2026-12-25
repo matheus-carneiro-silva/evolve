@@ -60,7 +60,7 @@ Cada ambiente tem criaturas, um perigo, peças e um chefe próprios. Ao vencer o
 
 ### Pontos de fartura
 
-Cada ambiente tem **poucos pontos com recursos abundantes**, e em contrapartida **uma densidade maior de outros indivíduos** em volta deles. Fora dali, a comida é espalhada e a água é mais vazia. O jogador escolhe entre comer devagar em paz ou crescer rápido disputando espaço.
+Cada ambiente tem **poucos pontos com recursos abundantes**. Cada ponto é **um bloco único de alimento, que se come às mordidas**: cada mordida arranca um pedaço do tamanho da boca, e o bloco vai diminuindo até sobrar só um miolo seco. Depois de um tempo longe dali, ele cresce de novo. Em contrapartida, há **uma densidade maior de outros indivíduos** em volta deles. Fora dali, a comida é espalhada e a água é mais vazia. O jogador escolhe entre comer devagar em paz ou crescer rápido disputando espaço.
 
 Como isso funciona **(P)**:
 - **Quantidade:** 2 na Gota e 3 na Poça, longe dos ninhos.

@@ -6,6 +6,7 @@ import { canEngulf } from '../core/growth'
 import type { Creature, GameEvent, Npc, SpeciesId, World } from '../core/types'
 import { angleDelta, clamp } from '../core/vec'
 import { Batch } from './batch'
+import { createBlock } from './block'
 import { cameraDistance, FOV, TILT, viewSize } from './camera'
 import { buildCreatureGeometry } from './creature-mesh'
 import { creatureMaterial, shadowMaterial, shared } from './materials'
@@ -43,6 +44,7 @@ export function createRenderer(canvas: HTMLCanvasElement, initial: Quality): Gam
     const scene = new Scene()
     const water = createWater(settings.caustics)
     const props = createProps(world.map, settings)
+    const blocks = world.map.abundances.map((a) => createBlock(a, settings.blockSegments))
     const skin = creatureMaterial()
     const player = new Batch(buildCreatureGeometry(world.state.body, settings.playerDetail), skin, 1, MOOD)
     const species = new Map<SpeciesId, Batch>(
@@ -53,18 +55,20 @@ export function createRenderer(canvas: HTMLCanvasElement, initial: Quality): Gam
     )
     const shadows = new Batch(new PlaneGeometry(1, 1), shadowMaterial(), 64, {})
     shadows.mesh.renderOrder = -1
-    scene.add(water, ...props.meshes, shadows.mesh, player.mesh, ...[...species.values()].map((b) => b.mesh))
+    scene.add(water, ...props.meshes, ...blocks.map((b) => b.mesh), shadows.mesh, player.mesh, ...[...species.values()].map((b) => b.mesh))
     return {
       world,
       body: world.state.body,
       scene,
       water,
       props,
+      blocks,
       player,
       species,
       shadows,
       dispose() {
         props.dispose()
+        for (const b of blocks) b.dispose()
         for (const b of [player, shadows, ...species.values()]) b.dispose()
         water.geometry.dispose()
         water.material.dispose()
@@ -134,6 +138,9 @@ export function createRenderer(canvas: HTMLCanvasElement, initial: Quality): Gam
       for (const batch of s.species.values()) batch.begin()
       for (const c of world.npcs) addCreature(s, c, alpha, 1, s.species.get(c.species)!)
       for (const batch of s.species.values()) batch.end()
+      for (const b of s.blocks) b.draw(world)
+      for (const { at, radius } of world.map.abundances)
+        s.shadows.add(at.x + 1.2, at.y - 1.5, -3, 0, radius * 3.1, radius * 3.1, 1)
       s.shadows.end()
       s.props.draw(world, { x, y }, Math.hypot(view.w, view.h) / 2, seconds)
       gl.render(s.scene, camera)

@@ -7,7 +7,7 @@ function withFood(kind: Food['kind'], at: { x: number; y: number }, growth = 0):
   const w = newWorld({ growth })
   w.spawning = false
   w.player.pos = { x: 0, y: 0 }
-  w.foods = [{ id: 99, kind, pos: at, radius: 0.15, source: null }]
+  w.foods = [{ id: 99, kind, pos: at, radius: 0.15 }]
   return w
 }
 

@@ -20,6 +20,11 @@ export function botIntent(world: World): Intent {
   const target = [...world.foods, ...prey]
     .filter((f) => dist(f.pos, player.pos) < sight)
     .sort((a, b) => dist(a.pos, player.pos) - dist(b.pos, player.pos))[0]
-  // Sem nada à vista, cruza o mapa rumo à fartura.
-  return toward(target?.pos ?? { x: 45, y: 35 })
+  if (target) return toward(target.pos)
+  // Sem nada à vista, vai morder o bloco; se ele acabou, sai de perto e dá uma volta pelo mapa.
+  const block = { x: 45, y: 35 }
+  if (world.abundances.some((a) => a.phase === 'cheio')) return toward(block)
+  if (dist(block, player.pos) < 16) return toward(block, -1)
+  const lap = world.tick / 3600
+  return toward({ x: 70 * Math.cos(lap), y: 70 * Math.sin(lap) })
 }
