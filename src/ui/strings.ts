@@ -34,6 +34,8 @@ export const TEXT = {
   recovered: 'Seu último salvamento estava com defeito. Recuperei o anterior.',
   noWebgl: 'Este aparelho não conseguiu abrir o 3D do jogo. Tente atualizar o navegador.',
   endOfVersion: 'Nível 5! Por enquanto a jornada vai até aqui. Continue nadando à vontade.',
+  found: (name: string) => `Você achou: ${name}. Dá para usar no ninho.`,
+  bagFull: 'Sua bolsa está cheia. Abra espaço no ninho para pegar esta peça.',
   useJet: 'Usar o jato',
   eaten: 'Você virou lanche',
   bench: 'Testar desempenho',

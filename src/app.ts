@@ -4,7 +4,8 @@ import './ui/style.css'
 import { runBench } from './bench'
 import { GOTA } from './content/maps/gota'
 import { FixedClock } from './core/clock'
-import { newPlayer } from './core/items'
+import { takenCysts } from './core/cysts'
+import { itemName, newPlayer } from './core/items'
 import { step } from './core/step'
 import type { GameEvent, Intent, World } from './core/types'
 import { createWorld } from './core/world'
@@ -75,7 +76,7 @@ async function start() {
 
   function freshWorld(saved?: SaveV2): World {
     const player = saved?.player ?? newPlayer()
-    return createWorld(GOTA, player, Date.now() | 0, saved?.at.nest)
+    return createWorld(GOTA, player, Date.now() | 0, saved?.at.nest, saved?.cysts)
   }
 
   /** Um espaço que falha ao ler não esconde os outros, e nunca passa por vazio. */
@@ -122,7 +123,7 @@ async function start() {
       version: 2,
       savedAt: Date.now(),
       player: { ...world.state },
-      cysts: [],
+      cysts: takenCysts(world),
       bosses: [],
       hints: game.hints,
       visited: [world.map.id],
@@ -169,6 +170,11 @@ async function start() {
     renderer.react(events)
     for (const e of events) {
       if (e.type === 'levelUp' || e.type === 'nest') void save()
+      if (e.type === 'itemFound') {
+        void save()
+        hud.notice(TEXT.found(itemName(e.item)))
+      }
+      if (e.type === 'bagFull') hud.notice(TEXT.bagFull)
       if (e.type === 'playerDied') hud.eaten(true)
       if (e.type === 'respawned') hud.eaten(false)
       if (e.type === 'levelUp' && e.level === 5 && game && !game.hints.includes(END_HINT)) {

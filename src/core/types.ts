@@ -102,6 +102,14 @@ export interface Circle {
   radius: number
 }
 
+export type CystId = string
+
+/** Bolha com uma peça à vista, aberta a mordidas. */
+export interface CystDef extends Circle {
+  id: CystId
+  part: PartId
+}
+
 export interface NestDef {
   id: NestId
   at: Vec2
@@ -124,6 +132,7 @@ export interface MapDef {
   nests: NestDef[]
   /** Pedras sólidas. */
   rocks: Circle[]
+  cysts: CystDef[]
   /** Onde o gigante não entra. */
   calm: Circle | null
   abundances: AbundanceDef[]
@@ -225,6 +234,11 @@ export interface World {
   stats: Stats
   foods: Food[]
   abundances: AbundanceState[]
+  cysts: { id: CystId; hits: number; open: boolean }[]
+  /** Peças soltas na água, esperando alguém pegar. */
+  pickups: { item: Item; pos: Vec2; cyst: CystId }[]
+  /** Passo a partir do qual avisa de novo que a bolsa está cheia. */
+  bagWarnAt: number
   creatureGrid: Grid<Creature>
   foodGrid: Grid<Food>
   /** Repõe criaturas e comida em volta do jogador. */
@@ -246,6 +260,9 @@ export type GameEvent =
   | { type: 'levelUp'; level: number }
   | { type: 'died'; id: Id; by: Id }
   | { type: 'playerDied' }
+  | { type: 'cystHit' | 'cystOpened'; cyst: CystId }
+  | { type: 'itemFound'; item: Item }
+  | { type: 'bagFull' }
   | { type: 'abilityUsed'; part: PartId }
   | { type: 'respawned' }
   | { type: 'nest'; nest: NestId }

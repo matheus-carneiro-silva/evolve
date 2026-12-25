@@ -48,6 +48,23 @@ export const GOTA: MapDef = {
     { at: { x: -132.2, y: -40.6 }, radius: 6 },
     { at: { x: -137.0, y: 35.5 }, radius: 6 },
     { at: { x: -137.0, y: -35.5 }, radius: 6 },
+    // Dois ninhos de pedras soltas, com um cisto no meio.
+    { at: { x: 95.0, y: -12.5 }, radius: 4 },
+    { at: { x: 88.5, y: -23.8 }, radius: 4 },
+    { at: { x: 101.5, y: -23.8 }, radius: 4 },
+    { at: { x: 0.0, y: 102.5 }, radius: 4 },
+    { at: { x: -6.5, y: 91.2 }, radius: 4 },
+    { at: { x: 6.5, y: 91.2 }, radius: 4 },
+  ],
+  cysts: [
+    { id: 'estreito', at: { x: -40, y: 0 }, radius: 2.2, part: 'nadadeira' },
+    { id: 'calma', at: { x: -108, y: 26 }, radius: 1.4, part: 'tromba' },
+    { id: 'fartura-1', at: { x: 58, y: 46 }, radius: 1.4, part: 'mandibula' },
+    { id: 'fartura-2', at: { x: 33, y: 22 }, radius: 1.4, part: 'jato' },
+    { id: 'borda-1', at: { x: 97, y: 74 }, radius: 1.4, part: 'jato' },
+    { id: 'borda-2', at: { x: 15, y: -120 }, radius: 1.4, part: 'nadadeira' },
+    { id: 'pedras-1', at: { x: 95, y: -20 }, radius: 1.4, part: 'mandibula' },
+    { id: 'pedras-2', at: { x: 0, y: 95 }, radius: 1.4, part: 'tromba' },
   ],
   abundances: [
     { id: 'a1', at: { x: 45, y: 35 }, radius: 9, kind: 'algas', crowd: 1.8, regrowSeconds: 180 },

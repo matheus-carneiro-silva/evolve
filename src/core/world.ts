@@ -1,8 +1,9 @@
+import { BALANCE } from '../content/balance'
 import { newBlock } from './abundance'
 import { Grid } from './grid'
 import { radiusForLevel } from './growth'
 import { deriveStats } from './stats'
-import type { BodyPlan, Creature, MapDef, NestId, PlayerState, Vec2, World } from './types'
+import type { BodyPlan, Creature, CystId, MapDef, NestId, PlayerState, Vec2, World } from './types'
 
 export function makeCreature(
   id: number,
@@ -25,7 +26,7 @@ export function makeCreature(
   }
 }
 
-export function createWorld(map: MapDef, player: PlayerState, seed: number, nestId?: NestId): World {
+export function createWorld(map: MapDef, player: PlayerState, seed: number, nestId?: NestId, taken: readonly CystId[] = []): World {
   const nest = map.nests.find((n) => n.id === nestId) ?? map.nests[0]!
   return {
     map,
@@ -39,6 +40,9 @@ export function createWorld(map: MapDef, player: PlayerState, seed: number, nest
     ability: { readyAt: 0, until: 0 },
     foods: [],
     abundances: map.abundances.map(newBlock),
+    cysts: map.cysts.map(({ id }) => ({ id, hits: taken.includes(id) ? BALANCE.cystHits : 0, open: taken.includes(id) })),
+    pickups: [],
+    bagWarnAt: 0,
     creatureGrid: new Grid(4),
     foodGrid: new Grid(4),
     spawning: true,

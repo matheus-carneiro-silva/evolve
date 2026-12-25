@@ -71,6 +71,13 @@ export const BALANCE = {
   abundanceScent: 5,
   /** Parte da comida solta que cai como migalha quando há um ponto perto. */
   crumbShare: 0.35,
+  /** Golpes para abrir um cisto e fração da velocidade máxima que vale como batida. */
+  cystHits: 3,
+  ramShare: 0.6,
+  cystOdds: { comum: 0.4, mutante: 0.45, aberrante: 0.15 },
+  pickupRadius: 0.6,
+  bagSize: 40,
+  bagWarnSeconds: 5,
   algaRadius: [0.15, 0.3] as [number, number],
   /** Tamanho das presas novas em relação ao jogador. */
   preyRatio: [0.3, 0.5] as [number, number],

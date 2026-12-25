@@ -2,6 +2,7 @@ import { BALANCE } from '../content/balance'
 import { SPECIES } from '../content/species'
 import { clearOfBlocks, isFull, presence } from './abundance'
 import { STEPS_PER_SECOND } from './clock'
+import { clearOfCysts } from './cysts'
 import { viewRadius } from './growth'
 import { between, nextFloat } from './rng'
 import { clearOfRocks, inCalm } from './rocks'
@@ -39,7 +40,8 @@ export function updateSpawns(world: World) {
 
 /** Dentro do mapa e fora de qualquer bloco ou pedra. */
 const isOpenWater = (world: World, p: Vec2, margin = 0.4) =>
-  Math.hypot(p.x, p.y) < world.map.radius * 0.95 && clearOfBlocks(world, p, margin) && clearOfRocks(world, p, margin)
+  Math.hypot(p.x, p.y) < world.map.radius * 0.95 && clearOfBlocks(world, p, margin) && clearOfRocks(world, p, margin) &&
+  clearOfCysts(world, p, margin)
 
 /** Ponto a uma distância de min a max do centro; `spread` 0,5 espalha por igual na área. */
 function pointAround(world: World, center: Vec2, min: number, max: number, spread = 0.5): Vec2 {

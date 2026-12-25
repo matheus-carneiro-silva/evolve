@@ -4,6 +4,7 @@ import { useAbility } from './abilities'
 import { biteBlocks, collideBlocks, updateAbundance } from './abundance'
 import { think } from './ai/behaviors'
 import { resolveContacts } from './contact'
+import { updateCysts } from './cysts'
 import { feedEveryone, resizePlayer } from './feeding'
 import { baseSpeed, radiusForLevel } from './growth'
 import { sanitizeDir, swim } from './movement'
@@ -40,6 +41,7 @@ export function step(world: World, intent: Intent): GameEvent[] {
   resolveContacts(world, events)
   collideBlocks(world)
   collideRocks(world)
+  updateCysts(world, events)
   feedEveryone(world, events)
   biteBlocks(world, events)
   resizePlayer(world)
