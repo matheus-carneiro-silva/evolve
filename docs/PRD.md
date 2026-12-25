@@ -1,6 +1,6 @@
 # Evolve: PRD
 
-**Data:** 25/12/2026 · **Status:** aguardando aprovação
+**Data:** 25/12/2026 · **Status:** aprovado em 25/12/2026
 
 Itens marcados com **(P)** são propostas feitas durante a escrita, não decisões do dono do projeto. Podem ser trocados sem mexer no resto.
 
