@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<title>Evolve teste visual</title>
+<meta name="claude:search" content="Protótipo descartável de um jogo de célula visto de cima, com criaturas 3D nadando em água turquesa. A pessoa guia a criatura com o dedo, mouse ou teclado, come algas e bichinhos, cresce e troca de corpo. Mostra quadros por segundo e um modo leve. Lembra o estágio de célula do Spore.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;overflow:hidden}
+body{background:#0f6f76;color:#f4fff6;font:500 16px/1.3 "Baloo 2",system-ui,sans-serif;user-select:none;-webkit-user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
+header,footer{position:fixed;left:16px;right:16px;display:flex;justify-content:space-between;gap:12px;pointer-events:none;text-shadow:0 1px 3px #043c42}
+header{top:12px}footer{bottom:16px;align-items:end;flex-wrap:wrap}
+h1{font-size:22px;line-height:1.1;margin:0}
+p{margin:2px 0 0}
+#stats{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+#btns{display:flex;gap:10px;margin-left:auto}
+button{pointer-events:auto;min-height:48px;padding:0 18px;border:0;border-radius:24px;font:700 16px "Baloo 2",system-ui,sans-serif;background:#ffd45e;color:#3b2500;box-shadow:0 4px 0 #b97a1c;cursor:pointer}
+button+button{background:#f4fff6;color:#0b4c52;box-shadow:0 4px 0 #7fb9b0}
+button:active{transform:translateY(3px);box-shadow:none}
+button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js"}}</script>
+</head><body>
+<canvas id="c" aria-label="Criatura nadando na água"></canvas>
+<header><div><h1>Evolve, teste visual</h1><p id="msg">Carregando…</p></div><div id="stats"></div></header>
+<footer><div id="btns"><button id="swap">Trocar corpo</button><button id="qual">Modo leve</button></div></footer>
+<script type="module">
+import * as T from 'three';
+const $=i=>document.getElementById(i), R=Math.random, TAU=Math.PI*2;
+const calm=matchMedia('(prefers-reduced-motion: reduce)').matches?.35:1;
+T.ColorManagement.enabled=false;
+let gl;
+try{gl=new T.WebGLRenderer({canvas:$('c'),antialias:true,powerPreference:'high-performance'})}
+catch(e){$('msg').textContent='Este navegador não conseguiu abrir o 3D (WebGL).';throw e}
+gl.outputColorSpace=T.LinearSRGBColorSpace;
+const scene=new T.Scene(), cam=new T.PerspectiveCamera(42,1,.1,300);
+
+// ---------- Material: luz fixa no mundo, borda translúcida e brilho molhado
+const time={value:0};
+function mat(c1,c2,o={}){return new T.ShaderMaterial({
+  uniforms:{t:time,a:{value:new T.Color(c1)},b:{value:new T.Color(c2)},amp:{value:(o.amp||0)*calm},k:{value:o.k||3},sp:{value:o.sp||7},head:{value:o.head??.4},pat:{value:o.pat||0},ph:{value:o.ph??R()*9}},
+  vertexShader:`uniform float t,amp,k,sp,head,ph;varying vec3 n,w,l;
+  void main(){vec3 p=position;l=p;
+   float f=smoothstep(head,-1.5,p.x);
+   p.y+=sin(p.x*k+t*sp+ph)*amp*f;
+   mat4 m=modelMatrix;
+   #ifdef USE_INSTANCING
+   m=modelMatrix*instanceMatrix;
+   #endif
+   vec4 q=m*vec4(p,1.);w=q.xyz;n=normalize(mat3(m)*normal);gl_Position=projectionMatrix*viewMatrix*q;}`,
+  fragmentShader:`uniform vec3 a,b;uniform float pat;varying vec3 n,w,l;
+  void main(){vec3 N=normalize(n),V=normalize(cameraPosition-w),L=normalize(vec3(-.55,.65,.75));
+   float d=clamp((dot(N,L)+.45)/1.45,0.,1.);
+   float s=smoothstep(.1,.5,sin(l.x*9.+sin(l.y*5.)*.7))*pat;
+   float back=smoothstep(.05,.6,l.z+.25);
+   vec3 c=mix(a,b,s*back);
+   vec3 shade=c*vec3(.30,.42,.55);
+   vec3 col=mix(shade,c*1.08,d);
+   float r=pow(1.-max(dot(N,V),0.),2.4);
+   col+=(c*.5+vec3(.25,.4,.36))*r*.75;
+   col+=vec3(1.,.98,.88)*(pow(max(dot(N,normalize(L+V)),0.),70.)*.85+pow(max(dot(N,normalize(L+V)),0.),14.)*.13);
+   col=mix(col,vec3(.07,.47,.50),smoothstep(-1.5,-24.,w.z)*.93);
+   gl_FragColor=vec4(col,1.);}`})}
+
+// ---------- Corpo: perfil girado em torno do eixo x
+function body(len,wid,hei,prof,N=36,M=24){
+  const p=[],ix=[];
+  for(let i=0;i<=N;i++){const u=i/N,x=-Math.cos(u*Math.PI),r=Math.sin(u*Math.PI)*prof(x);
+    for(let j=0;j<=M;j++){const a=-Math.PI/2+TAU*j/M;p.push(x*len,Math.cos(a)*r*wid,Math.sin(a)*r*hei)}}
+  for(let i=0;i<N;i++)for(let j=0;j<M;j++){const a=i*(M+1)+j,b=a+M+1;ix.push(a,a+1,b,b,a+1,b+1)}
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setIndex(ix);g.computeVertexNormals();return g}
+const ball=new T.SphereGeometry(1,20,14), cone=new T.ConeGeometry(.13,.6,12);cone.translate(0,.3,0);
+const fin=body(.5,.2,.07,x=>1-.35*x,14,12);fin.translate(-.45,0,0);
+const flag=body(1.3,.075,.075,x=>1+.4*x,48,8);flag.translate(-1.2,0,0);
+
+const forms=[
+ {name:'Comedor de algas',c:['#ff8a5c','#ffd98a'],fin:'#ffc14d',prof:x=>1+.28*x,w:.68,h:.55,spikes:0,fins:2,tails:1,jaw:0,eyes:2},
+ {name:'Caçador',c:['#d8436b','#ffb199'],fin:'#ff7d6b',prof:x=>1+.12*x-.18*x*x,w:.52,h:.46,spikes:4,fins:1,tails:2,jaw:1,eyes:2},
+ {name:'Esquisitão',c:['#f2c230','#e2703a'],fin:'#fff0b0',prof:x=>1+.22*Math.cos(x*7),w:.72,h:.6,spikes:7,fins:3,tails:3,jaw:0,eyes:3}];
+
+function creature(f,cols=f.c){
+  const g=new T.Group();g.flaps=[];g.jaws=[];
+  const add=(geo,m,x,y,z,s=1)=>{const o=new T.Mesh(geo,m);o.position.set(x,y,z);o.scale.setScalar(s);g.add(o);return o};
+  add(body(1.15,f.w,f.h,f.prof),mat(cols[0],cols[1],{amp:.16,k:2.4,pat:1}),0,0,0);
+  const edge=x=>Math.sqrt(Math.max(0,1-(x/1.15)**2))*f.prof(x/1.15)*f.w;
+  const fm=mat(f.fin,f.fin), hard=mat('#fff3d6','#fff3d6'), dark=mat('#23182b','#23182b'), white=mat('#ffffff','#ffffff');
+  for(let i=0;i<f.tails;i++){const o=add(flag,mat(cols[0],cols[0],{amp:.3,k:4,sp:11,head:0}),-.95,(i-(f.tails-1)/2)*.28,-.04);o.rotation.z=-(i-(f.tails-1)/2)*.3}
+  for(let i=0;i<f.fins;i++)for(const s of[-1,1]){const x=.4-i*.45,o=add(fin,fm,x,s*edge(x)*.88,-.05,1.05-i*.12);o.side=s;o.base=s*-.85;g.flaps.push(o)}
+  for(let i=0;i<f.spikes;i++){const s=i%2?1:-1,x=.15-Math.floor(i/2)*.33,o=add(cone,hard,x,s*edge(x)*.8,.18,.85);o.rotation.z=s>0?.45:Math.PI-.45}
+    for(let i=0;i<f.eyes;i++){const y=(i-(f.eyes-1)/2)*(f.eyes>2?.3:.46),x=.55+(f.eyes>2&&i==1?.12:0),z=f.h*.68;
+      add(ball,white,x,y,z,.18);add(ball,dark,x+.07,y,z+.085,.115)}
+    if(f.jaw)for(const s of[-1,1]){const o=add(cone,hard,.95,s*.2,.02,1);o.side=s;g.jaws.push(o)}
+    else{const o=add(new T.TorusGeometry(.17,.07,10,20),mat('#8c2f3f','#8c2f3f'),1.06,0,.03);o.rotation.y=Math.PI/2-.5}
+    return g}
+
+function animate(g,f){const v=time.value;
+  g.flaps.forEach((o,i)=>o.rotation.z=o.base+Math.sin(v*8-i*.5)*.32*o.side*calm);
+  g.jaws.forEach(o=>o.rotation.z=-Math.PI/2+o.side*(.28+.22*Math.sin(v*5)))}
+
+// ---------- Água: fundo com luz ondulante, formas distantes e partículas
+const water=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({depthTest:false,depthWrite:false,
+  uniforms:{t:time,o:{value:new T.Vector2()},asp:{value:1},z:{value:10}},
+  vertexShader:`varying vec2 u;void main(){u=position.xy;gl_Position=vec4(position.xy,1.,1.);}`,
+  fragmentShader:`varying vec2 u;uniform float t,asp,z;uniform vec2 o;
+  void main(){vec2 p=u*vec2(asp,1.)*z*.09+o*.05;vec2 q=p;float c=0.;
+   for(int i=0;i<3;i++){float f=float(i);q=p+vec2(cos(t*.35-q.x*1.4+f)+sin(t*.25+q.y*1.6),sin(t*.3-q.y*1.5+f)+cos(t*.2+q.x*1.5))*.55;c+=1./length(vec2(p.x/(sin(q.x+t*.2)*8.+9.),p.y/(cos(q.y)*8.+9.))+.35);}
+   float w=pow(.5+.5*sin(q.x*2.2+cos(q.y*2.6)*1.5),5.);
+   float g=smoothstep(-1.3,1.2,u.y-u.x*.5);
+   vec3 col=mix(vec3(.03,.30,.36),vec3(.13,.62,.60),g);
+   col+=vec3(.28,.42,.30)*w*.28*(.35+g);
+   gl_FragColor=vec4(col*(1.-.28*dot(u,u)*.5),1.);}`}));
+water.frustumCulled=false;water.renderOrder=-10;scene.add(water);
+const D=new T.Object3D();
+function field(geo,m,n,span,zs,sz){const o=new T.InstancedMesh(geo,m,n);o.frustumCulled=false;o.items=Array.from({length:n},()=>({x:(R()-.5)*span,y:(R()-.5)*span,z:zs(),s:sz(),r:R()*TAU,e:.6+R()*.4}));o.span=span;scene.add(o);return o}
+const deep=field(ball,mat('#2f9d8c','#59b98f',{pat:1}),46,120,()=>-10-R()*16,()=>1.2+R()*3.4);
+const dust=field(ball,mat('#d8fff0','#d8fff0'),130,60,()=>-9+R()*11,()=>.025+R()*.055);
+const algae=field(ball,mat('#8fd14a','#d9f27a',{pat:1}),80,56,()=>0,()=>.17+R()*.15);
+const wrap=(v,c,s)=>v-Math.round((v-c)/s)*s;
+function place(o,drift){o.items.forEach((q,i)=>{q.x=wrap(q.x,me.x,o.span);q.y=wrap(q.y,me.y,o.span);
+  D.position.set(q.x+Math.sin(time.value*.4+q.r)*drift,q.y+Math.cos(time.value*.33+q.r)*drift,q.z);D.rotation.set(0,0,q.r+time.value*.12);D.scale.set(q.s,q.s*q.e,q.s*.8);D.updateMatrix();o.setMatrixAt(i,D.matrix)});o.instanceMatrix.needsUpdate=true}
+
+// sombra macia embaixo de cada criatura
+const cv=document.createElement('canvas');cv.width=cv.height=64;{const x=cv.getContext('2d'),g=x.createRadialGradient(32,32,2,32,32,31);g.addColorStop(0,'rgba(2,40,48,.55)');g.addColorStop(1,'rgba(2,40,48,0)');x.fillStyle=g;x.fillRect(0,0,64,64)}
+const shTex=new T.CanvasTexture(cv);
+function spawn(f,cols,size,x,y){const g=creature(f,cols),sh=new T.Mesh(new T.PlaneGeometry(3.6,2.4),new T.MeshBasicMaterial({map:shTex,transparent:true,depthWrite:false}));
+  sh.renderOrder=-5;scene.add(g,sh);return{g,sh,f,x,y,vx:0,vy:0,a:R()*TAU,s:size,turn:0}}
+function draw(q){animate(q.g,q.f);q.g.position.set(q.x,q.y,0);q.g.scale.setScalar(q.s);q.g.rotation.set(0,0,q.a);
+  q.g.rotateX(T.MathUtils.clamp(-q.turn*.25,-.5,.5));
+  q.sh.position.set(q.x+q.s*.5,q.y-q.s*.6,-q.s*.9);q.sh.rotation.z=q.a;q.sh.scale.setScalar(q.s)}
+function swim(q,tx,ty,sp,dt){const want=Math.atan2(ty,tx),pow=Math.min(1,Math.hypot(tx,ty));let d=Math.atan2(Math.sin(want-q.a),Math.cos(want-q.a));
+  if(pow<.05)d=0;q.turn+=(d*3-q.turn)*Math.min(1,dt*5);q.a+=d*Math.min(1,dt*5);
+  const e=Math.min(1,dt*2.6);q.vx+=(Math.cos(q.a)*sp*pow-q.vx)*e;q.vy+=(Math.sin(q.a)*sp*pow-q.vy)*e;q.x+=q.vx*dt;q.y+=q.vy*dt}
+
+let fi=0,me=spawn(forms[0],forms[0].c,.8,0,0);me.a=.4;
+const kid={name:'',fin:'#d9c2ff',prof:x=>1+.2*x,w:.6,h:.5,spikes:0,fins:1,tails:1,jaw:0,eyes:2};
+const prey=Array.from({length:7},(_,i)=>spawn(kid,i%2?['#b58cf0','#e6d2ff']:['#5fc8f2','#c9f1ff'],.42,(R()-.5)*26,(R()-.5)*26));
+const big=spawn({...forms[1],fin:'#3f8f7c',spikes:6,fins:3},['#2f7f78','#9fd8a0'],4.6,-10,7);big.a=-.2;
+
+// ---------- Controles
+const keys={},ptr={on:false,x:0,y:0};
+const setP=e=>{ptr.x=e.clientX/innerWidth*2-1;ptr.y=1-e.clientY/innerHeight*2};
+$('c').addEventListener('pointerdown',e=>{ptr.on=true;setP(e);$('c').setPointerCapture(e.pointerId)});
+$('c').addEventListener('pointermove',e=>{setP(e);if(e.pointerType==='mouse')ptr.on=true});
+for(const n of['pointerup','pointercancel'])$('c').addEventListener(n,e=>{if(e.pointerType!=='mouse')ptr.on=false});
+$('c').addEventListener('pointerleave',()=>ptr.on=false);
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=1;if(e.key.startsWith('Arrow'))e.preventDefault()});
+addEventListener('keyup',e=>keys[e.key.toLowerCase()]=0);addEventListener('blur',()=>{for(const k in keys)keys[k]=0});
+function free(g){g.traverse(o=>{if(o.material)o.material.dispose()})}
+$('swap').onclick=()=>{fi=(fi+1)%forms.length;scene.remove(me.g);free(me.g);me.f=forms[fi];me.g=creature(me.f);scene.add(me.g);pop=1;$('msg').textContent=me.f.name};
+let lite=false;
+function size(){gl.setPixelRatio(lite?1:Math.min(devicePixelRatio,2));gl.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();water.material.uniforms.asp.value=cam.aspect}
+$('qual').onclick=()=>{lite=!lite;$('qual').textContent=lite?'Modo bonito':'Modo leve';size()};
+addEventListener('resize',size);size();
+
+// ---------- Laço
+let last=performance.now(),eaten=0,pop=0,goal=.8,dist=11,frames=0,mark=last;
+function eat(v){eaten++;goal=Math.min(2.4,goal+v);pop=1}
+function step(now){requestAnimationFrame(step);const dt=Math.min(.05,(now-last)/1000);last=now;time.value+=dt;
+  let tx=(keys.arrowright||keys.d?1:0)-(keys.arrowleft||keys.a?1:0),ty=(keys.arrowup||keys.w?1:0)-(keys.arrowdown||keys.s?1:0);
+  if(!tx&&!ty&&ptr.on){tx=ptr.x*cam.aspect*2.4;ty=ptr.y*2.4;if(Math.hypot(tx,ty)<.25)tx=ty=0}
+  swim(me,tx,ty,4.6+me.s,dt);
+  pop=Math.max(0,pop-dt*3);me.s+=(goal*(1+Math.sin(pop*Math.PI)*.14)-me.s)*Math.min(1,dt*8);
+  const mx=me.x+Math.cos(me.a)*me.s*.8,my=me.y+Math.sin(me.a)*me.s*.8;
+  algae.items.forEach(q=>{if(Math.hypot(q.x-mx,q.y-my)<q.s+me.s*.5){q.x=me.x+algae.span/2;q.y=me.y+(R()-.5)*algae.span;eat(.022)}});
+  prey.forEach(q=>{const dx=q.x-me.x,dy=q.y-me.y,d=Math.hypot(dx,dy);
+    if(d>26){q.x=me.x+(R()<.5?-1:1)*18;q.y=me.y+(R()-.5)*24}
+    const flee=d<me.s*2+2.2;q.w=(q.w??R()*TAU)+(R()-.5)*dt*4;
+    swim(q,flee?dx/d:Math.cos(q.w)*.45,flee?dy/d:Math.sin(q.w)*.45,3.9,dt);
+    if(Math.hypot(q.x-mx,q.y-my)<me.s*.6+.25){const a=R()*TAU;q.x=me.x+Math.cos(a)*20;q.y=me.y+Math.sin(a)*20;eat(.09)}});
+  {const dx=me.x-big.x,dy=me.y-big.y,d=Math.hypot(dx,dy)||1,far=d>24;
+   swim(big,far?dx/d:Math.cos(time.value*.11)*.7,far?dy/d:Math.sin(time.value*.16)*.7,2.1,dt);
+   const m=big.s*.95+me.s*.8;if(d<m){me.x+=dx/d*(m-d);me.y+=dy/d*(m-d)}}
+  dist+=(10+goal*4.2-dist)*Math.min(1,dt*1.5);const zf=cam.aspect<1?1.3:1;
+  cam.position.set(me.x+me.vx*.12,me.y+me.vy*.12-dist*.13,dist*zf);cam.lookAt(me.x+me.vx*.12,me.y+me.vy*.12,0);
+  water.material.uniforms.o.value.set(me.x,me.y);water.material.uniforms.z.value=dist;
+  place(deep,.8);place(dust,.5);place(algae,.12);[me,big,...prey].forEach(draw);gl.render(scene,cam);
+  frames++;if(now-mark>600){$('stats').textContent=Math.round(frames*1000/(now-mark))+' quadros/s · comeu '+eaten;frames=0;mark=now}}
+$('msg').textContent='Arraste o dedo ou mova o mouse para nadar';
+requestAnimationFrame(step);
+</script></body></html>
