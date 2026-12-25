@@ -1,6 +1,6 @@
 import { Grid } from './grid'
 import { radiusForLevel } from './growth'
-import type { Creature, MapDef, PlayerState, Vec2, World } from './types'
+import type { Creature, MapDef, NestId, PlayerState, Vec2, World } from './types'
 
 export function makeCreature(
   id: number,
@@ -22,8 +22,8 @@ export function makeCreature(
   }
 }
 
-export function createWorld(map: MapDef, player: PlayerState, seed: number): World {
-  const nest = map.nests[0]!
+export function createWorld(map: MapDef, player: PlayerState, seed: number, nestId?: NestId): World {
+  const nest = map.nests.find((n) => n.id === nestId) ?? map.nests[0]!
   return {
     map,
     rng: { state: seed },

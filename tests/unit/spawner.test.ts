@@ -21,12 +21,20 @@ test('criaturas nascem fora da tela e somem longe do jogador', () => {
   expect(seen.size).toBeGreaterThan(10)
 })
 
-test('água aberta fica com cerca de 10 criaturas e no máximo um gigante', () => {
+test('água aberta fica com cerca de 10 criaturas', () => {
   const w = newWorld()
   run(w, 10)
   expect(w.npcs.length).toBeGreaterThanOrEqual(8)
   expect(w.npcs.length).toBeLessThanOrEqual(10)
-  expect(w.npcs.filter((c) => c.species === 'bocarra')).toHaveLength(1)
+})
+
+test('o gigante só aparece depois de 40 s, e é um só', () => {
+  const w = newWorld()
+  const giants = () => w.npcs.filter((c) => c.species === 'bocarra').length
+  run(w, 39)
+  expect(giants()).toBe(0)
+  run(w, 5)
+  expect(giants()).toBe(1)
 })
 
 test.each([1, 2, 3, 4, 5])('no nível %i as presas novas cabem na boca do jogador', (level) => {

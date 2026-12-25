@@ -36,6 +36,8 @@ export const BALANCE = {
   maxFoods: 250,
   openWaterCreatures: 10,
   openWaterFoods: 70,
+  /** Começo tranquilo: tempo até o primeiro gigante, a cada vez que se abre o jogo. */
+  giantGraceSeconds: 40,
   /** Densidade de comida na fartura em relação à água aberta. */
   abundanceDensity: 6.5,
   /** A comida se concentra no miolo do ponto, até este múltiplo da tela. */

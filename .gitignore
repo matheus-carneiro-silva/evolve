@@ -6,3 +6,4 @@ playwright-report/
 *.jks
 *.keystore
 .env*
+dist-test/
