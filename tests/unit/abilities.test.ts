@@ -71,3 +71,19 @@ test('esguicho empurra só quem está atrás e perto', () => {
   expect(Math.abs(ahead.vel.x)).toBeLessThan(1)
   expect(Math.abs(far.vel.x)).toBeLessThan(1)
 })
+
+test('jato faminto: comer adianta a recarga em 1 segundo, sem passar do agora', () => {
+  const w = jetter()
+  w.stats.rules = new Set(['jato-faminto'])
+  run(w, 1 / 60, PRESS)
+  const before = w.ability.readyAt
+  const feed = () => {
+    w.foods.push({ id: 5, kind: 'alga', pos: { ...w.player.pos, x: w.player.pos.x + 0.6 }, radius: 0.3 })
+    run(w, 1 / 60)
+  }
+  feed()
+  expect(w.ability.readyAt).toBe(before - 60)
+  for (let i = 0; i < 6; i++) feed()
+  expect(w.ability.readyAt).toBeGreaterThanOrEqual(w.tick - 8)
+  expect(w.ability.readyAt).toBeLessThanOrEqual(w.tick)
+})

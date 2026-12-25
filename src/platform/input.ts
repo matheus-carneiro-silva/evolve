@@ -100,6 +100,8 @@ export function createInput(el: HTMLElement, win: Window = window, onStick: (sti
   }
   const keydown = (e: KeyboardEvent) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return
+    // As setas de uma régua são dela.
+    if ((e.target as HTMLElement | null)?.tagName === 'INPUT') return
     if (e.code in KEYS) {
       pressed.add(e.code)
       // Vale o último dispositivo usado: o mouse só volta a guiar quando se mexer.

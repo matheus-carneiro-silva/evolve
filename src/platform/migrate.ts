@@ -2,6 +2,7 @@ import { BALANCE } from '../content/balance'
 import { PARTS } from '../content/parts'
 import { levelForGrowth } from '../core/growth'
 import { STARTERS } from '../core/items'
+import { cleanTree } from '../core/tree'
 import type { BodyPlan, Item, MapId, NestId, PartId, PlacedPart, PlayerState } from '../core/types'
 
 export interface SaveV2 {
@@ -112,7 +113,7 @@ export function migrate(raw: unknown): SaveV2 {
     version: 2,
     savedAt,
     // Se os limiares mudarem numa atualização, vale o que for melhor para quem joga.
-    player: { body, items, tree, growth, level: Math.max(level, levelForGrowth(growth)), dnaEarned, dryStreak },
+    player: { body, items, tree: cleanTree(tree, dnaEarned), growth, level: Math.max(level, levelForGrowth(growth)), dnaEarned, dryStreak },
     cysts,
     bosses,
     hints,

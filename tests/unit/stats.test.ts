@@ -60,7 +60,7 @@ test('olhos afastam a névoa', () => {
 test('trocar o corpo muda a velocidade de verdade', () => {
   const slow = newWorld()
   slow.spawning = false
-  setBuild(slow, withParts())
+  setBuild(slow, { body: withParts() })
   const fast = newWorld()
   fast.spawning = false
   run(slow, 3, EAST)
@@ -72,9 +72,41 @@ test('nadadeira faz virar mais depressa', () => {
   const turned = (body: BodyPlan) => {
     const w = newWorld()
     w.spawning = false
-    setBuild(w, body)
+    setBuild(w, { body })
     run(w, 0.2, { dir: { x: -1, y: 0.01 }, ability: false })
     return Math.abs(w.player.angle)
   }
   expect(turned(withParts(put('nadadeira', 1.3))) / turned(withParts())).toBeCloseTo(1.25, 1)
+})
+
+const grown = (tree: string[], body = STARTER_BODY) => deriveStats({ body, items: [], tree })
+
+test('passivas simples somam às peças e respeitam o limite', () => {
+  expect(grown(['t-d2']).speed).toBeCloseTo(1.19)
+  expect(grown(['t-a2', 't-x2']).turn).toBeCloseTo(1.1)
+  const tails = withParts(...Array.from({ length: 3 }, (_, i) => put('cauda', Math.PI, 50 + i)))
+  expect(grown(['t-d2', 't-x1', 'm-d2', 't-a2'], tails).speed).toBeCloseTo(1.56)
+  expect(grown(['m-b2', 'n-x1']).eats.alga).toBeCloseTo(1.12)
+})
+
+test('notáveis melhoram só a peça deles', () => {
+  const both = withParts(put('mandibula', 1), put('tromba', 2, 51))
+  const [filter, jaw, , trunk] = grown(['m-A'], both).mouths
+  expect([filter!.reach, jaw!.reach, trunk!.reach]).toEqual([0.3, expect.closeTo(0.42), 0.3])
+  expect(grown(['n-A']).vision).toBeCloseTo(1.375)
+  expect(grown(['t-A'], withParts(put('nadadeira', 1.3))).turn).toBeCloseTo(1.375)
+  expect(grown(['n-C'], withParts(put('tromba', 1))).eats.carne).toBeCloseTo(0.875)
+  expect(grown(['n-B'], both).mouths.map((m) => m.pulls)).toEqual([false, false, false, true, true])
+})
+
+test('Cauda livre rende inteira na frente', () => {
+  const front = withParts(put('cauda', 0))
+  expect(grown([], front).speed).toBeCloseTo(1.075)
+  expect(grown(['t-C'], front).speed).toBeCloseTo(1.15)
+})
+
+test('Goela engole presas maiores, e mutação cobra o preço', () => {
+  expect(grown(['m-B']).engulf).toBe(0.62)
+  expect(grown(['n-mut']).speed).toBeCloseTo(1)
+  expect(grown(['nao-existe'])).toEqual(grown([]))
 })

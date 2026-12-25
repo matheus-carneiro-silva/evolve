@@ -1,6 +1,7 @@
 import { BALANCE } from '../content/balance'
 import { STEPS_PER_SECOND } from '../core/clock'
 import { canCall } from '../core/mate'
+import { dnaLeft } from '../core/tree'
 import type { World } from '../core/types'
 import { h } from './dom'
 import { createJoystick } from './joystick'
@@ -73,7 +74,7 @@ export function createHud(root: HTMLElement, on: { pause(): void; ability(): voi
         ability.classList.toggle('waiting', left > 0)
       }
       set(level, TEXT.level(state.level))
-      set(dna, `${TEXT.dna} ${Math.floor(state.dnaEarned)}`)
+      set(dna, `${TEXT.dna} ${Math.floor(dnaLeft(state))}`)
       bar.style.width = `${Math.round(done * 100)}%`
     },
     fps(value: number | null) {

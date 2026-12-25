@@ -1,7 +1,8 @@
 import { BALANCE } from '../content/balance'
 import { SPECIES } from '../content/species'
-import { DT } from './clock'
+import { DT, STEPS_PER_SECOND } from './clock'
 import { foodYield, levelForGrowth, radiusForLevel } from './growth'
+import { clearOfRocks } from './rocks'
 import { mouthPoint, statsOf } from './stats'
 import type { Creature, Food, FoodKind, GameEvent, Mouth, Stats, Vec2, World } from './types'
 import { dist } from './vec'
@@ -23,6 +24,9 @@ export function gain(world: World, kind: FoodKind, foodRadius: number, mouth: Mo
   const amount = BALANCE.foodValue[kind] * mouth.eats[kind] * foodYield(foodRadius, player.radius)
   state.growth += amount
   state.dnaEarned += amount
+  const { ability, tick } = world
+  if (world.stats.rules.has('jato-faminto'))
+    ability.readyAt = Math.max(Math.min(tick, ability.readyAt), ability.readyAt - BALANCE.hungryJetSeconds * STEPS_PER_SECOND)
   events.push({ type: 'ate', food: kind, dna: amount, growth: amount })
   const reached = levelForGrowth(state.growth)
   while (state.level < reached) events.push({ type: 'levelUp', level: ++state.level })
@@ -37,16 +41,37 @@ function siphon(world: World) {
     for (const f of foods) {
       const d = dist(f.pos, at)
       if (d < 1e-6 || d > player.radius * BALANCE.siphonReach + f.radius || !m.eats[f.kind]) continue
-      const pull = Math.min(d, player.radius * BALANCE.siphonSpeed * DT)
-      f.pos = { x: f.pos.x + ((at.x - f.pos.x) / d) * pull, y: f.pos.y + ((at.y - f.pos.y) / d) * pull }
+      f.pos = drawn(f.pos, at, player.radius)
     }
+  }
+}
+
+/** Um passo na direção da boca, na velocidade da sucção. */
+function drawn(from: Vec2, to: Vec2, radius: number): Vec2 {
+  const d = dist(from, to)
+  const pull = Math.min(1, (radius * BALANCE.siphonSpeed * DT) / (d || 1))
+  return { x: from.x + (to.x - from.x) * pull, y: from.y + (to.y - from.y) * pull }
+}
+
+/** Quimiotaxia: a comida em volta vem até a boca que mais aproveita dela, sem atravessar pedra. */
+function attract(world: World) {
+  const { player, stats, foods } = world
+  if (!stats.rules.has('quimiotaxia')) return
+  for (const f of foods) {
+    if (!stats.eats[f.kind] || dist(f.pos, player.pos) > player.radius * BALANCE.chemotaxisReach + f.radius) continue
+    const mouth = stats.mouths.reduce((a, b) => (b.eats[f.kind] > a.eats[f.kind] ? b : a))
+    const next = drawn(f.pos, mouthPoint(player, mouth), player.radius)
+    if (clearOfRocks(world, next, f.radius)) f.pos = next
   }
 }
 
 /** Jogador e presas comem as algas que tocam com a boca. */
 export function feedEveryone(world: World, events: GameEvent[]) {
   const { player } = world
-  if (player.alive) siphon(world)
+  if (player.alive) {
+    siphon(world)
+    attract(world)
+  }
   world.foodGrid.rebuild(world.foods)
   const eaten = new Set<Food>()
   const bites = (c: Creature) => {

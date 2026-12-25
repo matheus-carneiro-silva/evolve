@@ -60,6 +60,7 @@ export function createEditorStage(quality: QualitySettings) {
     if (old) {
       scene.remove(old.batch.mesh)
       old.batch.mesh.geometry.dispose()
+      old.batch.mesh.dispose()
     }
     const batch = make()
     scene.add(batch.mesh)

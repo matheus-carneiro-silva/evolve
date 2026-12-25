@@ -5,5 +5,7 @@ playwright-report/
 .superpowers/
 *.jks
 *.keystore
+# Só assina o "Evolve teste", com senha pública. A chave do jogo de verdade nunca entra aqui.
+!android/app/teste.keystore
 .env*
 dist-test/

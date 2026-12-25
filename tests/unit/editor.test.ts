@@ -146,11 +146,12 @@ describe('corpo válido', () => {
     expect(validateBuild(who(), { ...STARTER_BODY, parts: STARTER_BODY.parts.slice(1) })).toEqual(['sem-boca'])
     const jets = [place('jato', 8, { item: 1 }), place('jato', 9, { item: 2 })]
     const items = [item(1, 'jato'), item(2, 'jato')]
-    expect(validateBuild(who({ items }), withParts(...jets))).toEqual(['duas-habilidades'])
+    const tree = ['t-c1', 't-c2']
+    expect(validateBuild(who({ items, tree }), withParts(...jets))).toEqual(['duas-habilidades'])
     expect(validateBuild(who(), withParts(jets[0]!))).toEqual(['item-invalido'])
     const tails = Array.from({ length: 3 }, (_, i) => place('cauda', 20 + i))
     expect(validateBuild(who(), withParts(...tails))).toEqual(['pecas-demais'])
     expect(validateBuild(who({ level: 2 }), withParts(...tails))).toEqual([])
-    expect(validateBuild(who({ items }), { ...STARTER_BODY, parts: jets })).toEqual(['sem-boca', 'duas-habilidades'])
+    expect(validateBuild(who({ items, tree }), { ...STARTER_BODY, parts: jets })).toEqual(['sem-boca', 'duas-habilidades'])
   })
 })

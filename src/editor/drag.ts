@@ -20,7 +20,10 @@ export function createDrag(win: Window = window) {
   const cancel = () => {
     const old = now
     now = null
-    if (old?.started) old.target.cancel()
+    if (!old?.started) return
+    // Soltar o botão do mouse ainda vai gerar um clique.
+    clickless = true
+    old.target.cancel()
   }
   const move = (e: PointerEvent) => {
     if (!now || e.pointerId !== now.id) return
@@ -45,6 +48,9 @@ export function createDrag(win: Window = window) {
     clickless = false
     if (now && e.pointerId !== now.id) cancel()
   }
+  const key = () => {
+    if (!now) clickless = false
+  }
   // Botões que perdem o foco também passam por aqui; só interessa a janela.
   const blur = (e: Event) => {
     if (e.target === win) cancel()
@@ -54,6 +60,7 @@ export function createDrag(win: Window = window) {
     ['pointermove', move],
     ['pointerup', up],
     ['pointercancel', cancel],
+    ['keydown', key],
     ['blur', blur],
     ['resize', cancel],
   ]

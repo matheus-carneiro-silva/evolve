@@ -8,7 +8,7 @@ O jogo é publicado sozinho a cada mudança na `main`: o site vai para a Cloudfl
 2. Em **Artifacts**, baixe `evolve-teste` e extraia o `.zip`.
 3. Passe o `evolve-teste.apk` para o celular e abra. O Android pede para permitir a instalação de fontes desconhecidas.
 
-Ele aparece como "Evolve teste", separado do jogo de verdade. Para instalar outro APK de teste, desinstale o anterior: o progresso do teste se perde.
+Ele aparece como "Evolve teste", separado do jogo de verdade. Um APK de teste instala por cima do outro e mantém o progresso, porque todos usam a mesma chave, `android/app/teste.keystore`. Ela é pública e só serve para o teste: instale esses APKs apenas se vierem daqui.
 
 ## Criar a chave do app
 

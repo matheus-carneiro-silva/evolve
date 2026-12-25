@@ -12,7 +12,7 @@ export function violations(files: Record<string, string>): string[] {
   const found: string[] = []
   for (const [file, source] of Object.entries(files)) {
     const layer = file.split('/')[1]
-    const pureEditor = /^src\/editor\/(actions|snap|history)\.ts$/.test(file)
+    const pureEditor = /^src\/editor\/(actions|snap|history|draft|tree-view)\.ts$/.test(file)
     if (layer !== 'core' && layer !== 'content' && !pureEditor) continue
     const code = stripComments(source)
     for (const [, type, target] of code.matchAll(IMPORT)) {

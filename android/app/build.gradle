@@ -26,6 +26,13 @@ android {
     // A chave fica fora do Git. Sem ela, só dá para gerar o APK de teste.
     def keyFile = System.getenv('ANDROID_KEYSTORE_FILE')
     signingConfigs {
+        // Sempre a mesma, para um APK de teste instalar por cima do outro.
+        teste {
+            storeFile file('teste.keystore')
+            storePassword 'android'
+            keyAlias 'teste'
+            keyPassword 'android'
+        }
         if (keyFile) {
             release {
                 storeFile file(keyFile)
@@ -39,6 +46,7 @@ android {
         debug {
             // Instala ao lado do jogo de verdade, sem misturar o progresso.
             applicationIdSuffix ".teste"
+            signingConfig signingConfigs.teste
         }
         release {
             if (keyFile) signingConfig signingConfigs.release

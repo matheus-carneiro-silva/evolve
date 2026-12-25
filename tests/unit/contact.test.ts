@@ -65,7 +65,7 @@ test('o gigante também engole presas', () => {
 
 test('quem só tem filtro não engole, e a presa nem foge', () => {
   const w = arena()
-  setBuild(w, STARTER_BODY)
+  setBuild(w, { body: STARTER_BODY })
   const prey = put(w, 'pingo', { x: 0.8, y: 0 }, 0.2)
   run(w, 0.5)
   expect(w.npcs).toContain(prey)

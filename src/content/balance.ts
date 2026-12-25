@@ -82,6 +82,18 @@ export const BALANCE = {
   /** Golpes para abrir um cisto e fração da velocidade máxima que vale como batida. */
   cystHits: 3,
   ramShare: 0.6,
+  /** Preço da enésima passiva: base + n × passo, com extra para as especiais. */
+  treeBase: 8,
+  treeStep: 3,
+  treeExtra: { notavel: 20, mutacao: 60 },
+  /** Requisito a mais na característica principal. */
+  tierNeeds: { comum: 0, mutante: 2, aberrante: 4 },
+  /** DNA que uma peça desfeita devolve. */
+  meltDna: { comum: 3, mutante: 8, aberrante: 20 },
+  /** Quimiotaxia: até quantos raios a comida vem. */
+  chemotaxisReach: 3,
+  /** Jato faminto: segundos de recarga que cada mordida poupa. */
+  hungryJetSeconds: 1,
   cystOdds: { comum: 0.4, mutante: 0.45, aberrante: 0.15 },
   pickupRadius: 0.6,
   bagSize: 40,

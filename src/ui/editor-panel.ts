@@ -1,22 +1,18 @@
-import { BONUSES } from '../content/bonuses'
-import { PARTS } from '../content/parts'
-import { itemName } from '../core/items'
-import type { BodyPlan, Item, PartDef, PartId, Stats } from '../core/types'
+import type { BodyPlan, PartDef, Stats } from '../core/types'
 import { BALANCE } from '../content/balance'
+import { nameOf, rulesOf } from './describe'
+import type { Offer } from './describe'
 import { h } from './dom'
 import { TEXT } from './strings'
 
+/** Montar o corpo, ver as peças guardadas ou gastar DNA. */
+export type Mode = 'corpo' | 'bolsa' | 'arvore'
+const MODES: Mode[] = ['corpo', 'bolsa', 'arvore']
 export type Tab = PartDef['group'] | 'corpo'
 const TABS: Tab[] = ['boca', 'nado', 'sentido', 'habilidade', 'corpo']
 const COLORS = ['#ff8a5c', '#ff6f91', '#b57bee', '#5b8def', '#38b6c9', '#5cc46b', '#c9d94a', '#ffd23f', '#f4f1e8', '#6b5b73']
 const COLORS2 = ['#ffd98a', '#ffc2d4', '#e6d2ff', '#c9dcff', '#bdf3f1', '#d3f7c4', '#fbffc2', '#fff3b8', '#ffffff', '#3a2f45']
 const PATTERNS: BodyPlan['pattern'][] = ['listras', 'pintas', 'liso']
-
-/** Uma peça da bandeja: do começo, sem item, ou achada. */
-export interface Offer {
-  part: PartId
-  item: Item | null
-}
 
 export interface PanelActions {
   leave(): void
@@ -24,6 +20,9 @@ export interface PanelActions {
   undo(): void
   redo(): void
   tab(tab: Tab): void
+  mode(mode: Mode): void
+  /** Toque no aviso do que impede de sair. */
+  solve(): void
   offerDown(e: PointerEvent, offer: Offer): void
   offerTap(offer: Offer): void
   scale(by: number): void
@@ -35,27 +34,21 @@ export interface PanelActions {
 export interface PanelState {
   body: BodyPlan
   stats: Stats
+  mode: Mode
+  dna: number
   tab: Tab
-  offers: Offer[]
+  /** Com o que falta para usar, se faltar. */
+  offers: { offer: Offer; lack: string }[]
   selected: { offer: Offer; turns: boolean; change: string } | null
   problem: string | null
+  /** O aviso leva à árvore. */
+  solvable: boolean
   canUndo: boolean
   canRedo: boolean
 }
 
-const nameOf = ({ part, item }: Offer) => (item ? itemName(item) : PARTS[part].name)
-
-/** O que a peça faz além dos números. */
-const rulesOf = ({ item }: Offer) =>
-  (item?.bonuses ?? [])
-    .flatMap(({ id }) => {
-      const effect = BONUSES[id]?.effect
-      return effect && 'rule' in effect ? [TEXT.rules[effect.rule]] : []
-    })
-    .join(' ')
-
 /** Os controles em volta da criatura. Só mostra e avisa; quem decide é o editor. */
-export function createEditorPanel(root: HTMLElement, on: PanelActions, picture: (offer: Offer) => string) {
+export function createEditorPanel(root: HTMLElement, on: PanelActions, picture: (offer: Offer) => string, views: Record<Exclude<Mode, 'corpo'>, HTMLElement>) {
   const button = (label: string, onclick: () => void, className = '', text = label) =>
     h('button', { type: 'button', className, ariaLabel: label, onclick }, text)
   const undo = button(TEXT.undo, on.undo, 'icon', '↶')
@@ -72,7 +65,13 @@ export function createEditorPanel(root: HTMLElement, on: PanelActions, picture: 
   const spots = h('div', { className: 'ed-spots' })
   const handle = h('button', { type: 'button', className: 'ed-handle', tabIndex: -1, ariaLabel: TEXT.handle, hidden: true })
   const info = h('div', { className: 'ed-info' })
-  const problem = h('p', { className: 'ed-problem', role: 'status' })
+  const problem = h('button', { type: 'button', className: 'ed-problem', onclick: on.solve })
+  const alert = h('div', { className: 'ed-alert', role: 'status' }, problem)
+  const dna = h('strong', { className: 'ed-dna' })
+  const modes = MODES.map((mode) => {
+    const el = h('button', { type: 'button', role: 'tab', onclick: () => on.mode(mode) }, TEXT.views[mode])
+    return { mode, el }
+  })
   const tabs = TABS.map((tab) => {
     const el = h('button', { type: 'button', role: 'tab', onclick: () => on.tab(tab) }, TEXT.tabs[tab])
     return { tab, el }
@@ -82,11 +81,14 @@ export function createEditorPanel(root: HTMLElement, on: PanelActions, picture: 
     'section',
     { className: 'editor' },
     h('div', { className: 'ed-top' }, undo, redo, button(TEXT.test, on.test), leave),
+    h('div', { className: 'ed-modes', role: 'tablist' }, ...modes.map((m) => m.el), dna),
     h('div', { className: 'ed-meters' }, ...Object.values(meters).map((m) => m.el)),
     stage,
-    h('div', { className: 'ed-panel' }, problem, info, h('div', { className: 'ed-tabs', role: 'tablist' }, ...tabs.map((t) => t.el)), tray),
+    alert,
+    h('div', { className: 'ed-panel' }, info, h('div', { className: 'ed-tabs', role: 'tablist' }, ...tabs.map((t) => t.el)), tray),
     spots,
     handle,
+    h('div', { className: 'ed-view' }, views.bolsa, views.arvore),
   )
   root.append(layer)
 
@@ -96,14 +98,14 @@ export function createEditorPanel(root: HTMLElement, on: PanelActions, picture: 
     fill.style.width = `${Math.min(100, (value / top) * 100)}%`
   }
 
-  function offerButton(offer: Offer) {
+  function offerButton({ offer, lack }: PanelState['offers'][number]) {
     const el = h(
       'button',
-      { type: 'button', className: `ed-offer ${offer.item?.tier ?? ''}`, ariaLabel: nameOf(offer), onclick: () => on.offerTap(offer) },
+      { type: 'button', className: `ed-offer ${offer.item?.tier ?? ''} ${lack && 'locked'}`, ariaLabel: lack ? `${nameOf(offer)}, ${lack}` : nameOf(offer), onclick: () => on.offerTap(offer) },
       h('img', { src: picture(offer), alt: '', draggable: false }),
-      h('span', {}, nameOf(offer)),
+      h('span', {}, lack || nameOf(offer)),
     )
-    el.onpointerdown = (e) => on.offerDown(e, offer)
+    if (!lack) el.onpointerdown = (e) => on.offerDown(e, offer)
     return el
   }
 
@@ -152,7 +154,13 @@ export function createEditorPanel(root: HTMLElement, on: PanelActions, picture: 
       redo.disabled = !state.canRedo
       leave.disabled = state.problem !== null
       problem.textContent = state.problem ?? ''
-      problem.hidden = state.problem === null
+      problem.disabled = !state.solvable
+      alert.hidden = state.problem === null
+      layer.dataset.mode = state.mode
+      views.bolsa.hidden = state.mode !== 'bolsa'
+      views.arvore.hidden = state.mode !== 'arvore'
+      dna.textContent = `${TEXT.dna} ${Math.floor(state.dna + 1e-9)}`
+      for (const { mode, el } of modes) el.setAttribute('aria-selected', String(mode === state.mode))
       for (const { tab, el } of tabs) el.setAttribute('aria-selected', String(tab === state.tab))
 
       const { selected } = state
@@ -175,7 +183,7 @@ export function createEditorPanel(root: HTMLElement, on: PanelActions, picture: 
       )
 
       // Refazer a bandeja perderia o foco e a rolagem; só quando o conteúdo muda.
-      const key = JSON.stringify([state.tab, state.offers.map((o) => [o.part, o.item?.uid]), state.tab === 'corpo' && state.body])
+      const key = JSON.stringify([state.tab, state.offers.map((o) => [o.offer.part, o.offer.item?.uid, o.lack]), state.tab === 'corpo' && state.body])
       if (key === shown) return
       const sameTab = shown.startsWith(`["${state.tab}"`)
       const { scrollLeft, scrollTop } = tray

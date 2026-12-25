@@ -51,7 +51,29 @@ export type StatId =
   | 'alcance'
   | 'duracaoJato'
   | 'recargaJato'
-export type RuleId = 'planar' | 'triturar' | 'sifao' | 'esguicho'
+export type RuleId = 'planar' | 'triturar' | 'sifao' | 'esguicho' | 'jato-faminto' | 'cauda-livre' | 'quimiotaxia'
+
+/** O que uma célula tem de corpo, movimento e controle. Vem só da árvore. */
+export type Trait = 'membrana' | 'motilidade' | 'nucleo'
+export type Needs = Partial<Record<Trait, number>>
+/** Com `part`, melhora só o que essa peça faz; sem, vale para o corpo todo. */
+export type TreeEffect =
+  | { trait: Trait; add: number }
+  | { stat: StatId; percent: number; part?: PartId }
+  | { rule: RuleId; part?: PartId }
+
+export interface TreeNode {
+  id: string
+  name: string
+  region: Trait
+  kind: 'pequeno' | 'notavel' | 'mutacao'
+  at: Vec2
+  /** Vizinhos, nos dois sentidos, ou 'centro'. */
+  links: string[]
+  effects: TreeEffect[]
+  /** Depende de vida ou dano: ainda não dá para comprar. */
+  later?: true
+}
 export type Effect = { stat: 'velocidade' | 'giro' | 'visao'; percent: number }
 
 export interface BonusDef {
@@ -72,6 +94,8 @@ export interface PartDef {
   eats?: Record<FoodKind, number>
   /** Rende inteira só no terço de trás. */
   bestBehind?: boolean
+  /** O que a peça achada pede: a característica principal e a que a aberrante pede a mais. */
+  needs?: { main: [Trait, number]; wild: [Trait, number] }
 }
 
 export interface Mouth {

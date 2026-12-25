@@ -3,7 +3,7 @@ import { newBlock } from './abundance'
 import { Grid } from './grid'
 import { radiusForLevel } from './growth'
 import { deriveStats } from './stats'
-import type { BodyPlan, Creature, CystId, MapDef, NestId, PlayerState, Vec2, World } from './types'
+import type { Creature, CystId, MapDef, NestId, PlayerState, Vec2, World } from './types'
 
 export function makeCreature(
   id: number,
@@ -55,8 +55,8 @@ export function createWorld(map: MapDef, player: PlayerState, seed: number, nest
   }
 }
 
-/** Troca o corpo do jogador e recalcula o que ele faz. */
-export function setBuild(world: World, body: BodyPlan) {
-  world.state.body = body
+/** Muda corpo, peças ou passivas do jogador e recalcula o que ele faz. */
+export function setBuild(world: World, build: Partial<PlayerState>) {
+  Object.assign(world.state, build)
   world.stats = deriveStats(world.state)
 }

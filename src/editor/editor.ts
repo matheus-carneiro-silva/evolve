@@ -3,18 +3,25 @@ import { PARTS } from '../content/parts'
 import { edgeNormal, isPaired } from '../core/body'
 import { STARTERS } from '../core/items'
 import { deriveStats } from '../core/stats'
-import type { BodyPlan, PlacedPart, PlayerState, Stats, Vec2 } from '../core/types'
-import { validateBuild } from '../core/validate'
-import { angleDelta } from '../core/vec'
+import type { BodyPlan, Item, PlacedPart, PlayerState, Stats, Vec2 } from '../core/types'
+import { buyFor, lacking, missing, needsOf, validateBuild } from '../core/validate'
+import { traitsOf } from '../core/tree'
+import { angleDelta, clamp } from '../core/vec'
 import { editorCamera } from '../render/editor-view'
 import type { EditorView } from '../render/editor-view'
 import type { GameRenderer } from '../render/scene'
 import { h } from '../ui/dom'
+import { createBagPanel } from '../ui/bag-panel'
+import { describeChange, lackText, nameOf, needText } from '../ui/describe'
+import type { Offer } from '../ui/describe'
 import { createEditorPanel } from '../ui/editor-panel'
-import type { Offer, Tab } from '../ui/editor-panel'
+import type { Mode, Tab } from '../ui/editor-panel'
 import { TEXT } from '../ui/strings'
+import { createTreePanel } from '../ui/tree-panel'
 import { apply, bestSpot, spotPoint } from './actions'
 import type { EditAction } from './actions'
+import { buy, canMelt, draftDna, newDraft, sell, settle } from './draft'
+import type { Draft } from './draft'
 import { createDrag } from './drag'
 import { History } from './history'
 import { snap } from './snap'
@@ -23,8 +30,8 @@ export interface EditorDeps {
   root: HTMLElement
   renderer: Pick<GameRenderer, 'drawEditor' | 'picture'>
   player: PlayerState
-  onLeave(body: BodyPlan): void
-  onTest(body: BodyPlan): void
+  onLeave(next: PlayerState): void
+  onTest(next: PlayerState): void
 }
 
 /** Quanto a peça aparece acima do dedo, para ele não a esconder. */
@@ -34,10 +41,13 @@ const PULL = 64
 const HANDLE = 0.95
 const STEP_TURN = Math.PI / 12
 
-/** Montagem da criatura. Trabalha num rascunho; o corpo de verdade só muda ao sair. */
+/** Montagem da criatura. Trabalha num rascunho; corpo, peças e passivas de verdade só mudam ao sair. */
 export function openEditor({ root, renderer, player, onLeave, onTest }: EditorDeps) {
-  const history = new History(player.body)
-  let body = player.body
+  const before = { body: player.body, tree: player.tree }
+  let work: Draft = newDraft(player)
+  const history = new History(work)
+  let body = work.body
+  let mode: Mode = 'corpo'
   /** Corpo mostrado durante um arrasto, antes de valer. */
   let draft: BodyPlan | null = null
   let loose: EditorView['loose'] = null
@@ -45,16 +55,46 @@ export function openEditor({ root, renderer, player, onLeave, onTest }: EditorDe
   let change = ''
   let tab: Tab = 'boca'
 
-  const statsOf = (b: BodyPlan): Stats => deriveStats({ ...player, body: b })
+  const statsOf = (b: BodyPlan): Stats => deriveStats({ ...player, tree: work.tree, body: b })
   const itemOf = (uid: number | null) => player.items.find((i) => i.uid === uid) ?? null
   const shown = () => draft ?? body
   const drag = createDrag()
+
+  /** O que falta para usar a peça com a árvore de agora. */
+  const lackOf = ({ part, item }: Offer, scale = 1) => missing(needsOf(part, item, scale), traitsOf(work.tree))
+
+  const bagPanel = createBagPanel(
+    {
+      use(item) {
+        mode = 'corpo'
+        tab = PARTS[item.part].group
+        commit(replacing(item), 'new')
+      },
+      tree: (item) => aim({ part: item.part, item }),
+      favorite(item) {
+        // Vale na hora: só protege, não muda a montagem.
+        player.items = player.items.map((i) => (i.uid === item.uid ? { ...i, favorite: !i.favorite } : i))
+        refresh()
+      },
+      melt(item) {
+        if (canMelt(player, work, item.uid)) step({ ...work, melted: [...work.melted, item.uid] })
+        refresh()
+      },
+    },
+    (item) => renderer.picture(item.part, item.tier),
+  )
+  const treePanel = createTreePanel({
+    buy: (ids) => passives(buy(player, work, ids)),
+    sell: (id) => passives(sell(work, id)),
+    reset: () => passives({ ...work, tree: [] }),
+    done: () => show('corpo'),
+  })
 
   const panel = createEditorPanel(
     root,
     {
       leave,
-      test: () => onTest(body),
+      test: () => onTest(settle(player, work)),
       undo: () => travel(history.undo()),
       redo: () => travel(history.redo()),
       tab(next) {
@@ -62,9 +102,16 @@ export function openEditor({ root, renderer, player, onLeave, onTest }: EditorDe
         if (next === 'corpo') selected = null
         refresh()
       },
+      mode: show,
+      solve() {
+        const [first] = lacking(settle(player, work), body, before)
+        if (first) aim({ part: first.part.part, item: first.item }, first.part.scale)
+      },
       offerDown: (e, offer) => drag.begin(e, carry(offer)),
       offerTap(offer) {
-        if (!drag.swallow()) commit(place(body, offer, bestSpot(body, offer.part)), 'new')
+        if (drag.swallow()) return
+        if (Object.keys(lackOf(offer)).length) aim(offer)
+        else commit(place(body, offer, bestSpot(body, offer.part)), 'new')
       },
       scale: (by) => adjust((p) => ({ scale: Math.round((p.scale + by) * 100) / 100 })),
       turn: (by) => adjust((p) => ({ rot: p.rot + by * STEP_TURN })),
@@ -77,7 +124,43 @@ export function openEditor({ root, renderer, player, onLeave, onTest }: EditorDe
       },
     },
     ({ part, item }) => renderer.picture(part, item?.tier ?? 'comum'),
+    { bolsa: bagPanel.el, arvore: treePanel.el },
   )
+
+  function show(next: Mode) {
+    drag.cancel()
+    treePanel.aim(null)
+    mode = next
+    refresh()
+  }
+
+  /** Abre a árvore com o caminho para usar a peça. */
+  function aim(offer: Offer, scale = 1) {
+    const ids = buyFor(work.tree, needsOf(offer.part, offer.item, scale))
+    drag.cancel()
+    mode = 'arvore'
+    refresh()
+    treePanel.aim({ name: nameOf(offer), ids })
+  }
+
+  function step(next: Draft) {
+    if (next === work) return
+    history.push(next)
+    work = next
+    body = next.body
+  }
+
+  function passives(next: Draft) {
+    step(next)
+    refresh()
+  }
+
+  /** O corpo com esta peça guardada no lugar da igual que estiver em uso. */
+  function replacing(item: Item): BodyPlan {
+    const old = body.parts.find((p) => p.part === item.part)
+    const base = old ? apply(body, { do: 'tirar', uid: old.uid }) : body
+    return place(base, { part: item.part, item }, old ? old.at : bestSpot(base, item.part))
+  }
 
   /** Só cabe uma habilidade: a nova toma o lugar da antiga. */
   function place(from: BodyPlan, { part, item }: Offer, at: PlacedPart['at']): BodyPlan {
@@ -86,38 +169,23 @@ export function openEditor({ root, renderer, player, onLeave, onTest }: EditorDe
     return apply(base, { do: 'pôr', part, item: item?.uid ?? null, at })
   }
 
-  function describe(before: Stats, after: Stats): string {
-    const pairs: [string, number][] = [
-      [TEXT.meters.speed, after.speed - before.speed],
-      [TEXT.meters.turn, after.turn - before.turn],
-      [TEXT.meters.vision, after.vision - before.vision],
-      [TEXT.meters.alga, after.eats.alga - before.eats.alga],
-      [TEXT.meters.carne, after.eats.carne - before.eats.carne],
-    ]
-    return pairs
-      .map(([name, by]) => [name, Math.round(by * 100)] as const)
-      .filter(([, by]) => by !== 0)
-      .map(([name, by]) => `${name} ${by > 0 ? '+' : '−'}${Math.abs(by)}%`)
-      .join(', ')
-  }
-
   /** Faz valer um corpo novo. `pick` é a peça a deixar escolhida. */
   function commit(next: BodyPlan, pick: number | 'new' | null) {
     draft = loose = null
     if (next !== body) {
-      change = describe(statsOf(body), statsOf(next))
-      history.push(next)
-      body = next
+      change = describeChange(statsOf(body), statsOf(next))
+      step({ ...work, body: next })
     }
     selected = pick === 'new' ? body.parts.at(-1)!.uid : pick
     refresh()
   }
 
-  function travel(to: BodyPlan | null) {
+  function travel(to: Draft | null) {
     if (!to) return
     drag.cancel()
     draft = loose = null
-    body = to
+    work = to
+    body = to.body
     change = ''
     if (!body.parts.some((p) => p.uid === selected)) selected = null
     refresh()
@@ -234,22 +302,47 @@ export function openEditor({ root, renderer, player, onLeave, onTest }: EditorDe
   let laid: BodyPlan | null = null
   function refresh() {
     const own = body.parts.find((p) => p.uid === selected)
-    const [error] = validateBuild(player, body)
+    const now = settle(player, work)
+    const [error] = validateBuild(now, body, before)
     const used = new Set(body.parts.map((p) => p.item))
     const offers = [
       ...STARTERS.map((part): Offer => ({ part, item: null })),
-      ...player.items.filter((i) => !used.has(i.uid)).map((item): Offer => ({ part: item.part, item })),
+      ...now.items.filter((i) => !used.has(i.uid)).map((item): Offer => ({ part: item.part, item })),
     ].filter((o) => PARTS[o.part].group === tab)
+    if (mode === 'bolsa')
+      bagPanel.show(
+        now.items
+          .filter((i) => !used.has(i.uid))
+          .map((item) => {
+            const offer = { part: item.part, item }
+            const lack = lackOf(offer)
+            return {
+              item,
+              needs: needText(needsOf(item.part, item, 1)),
+              lack: Object.keys(lack).length ? lackText(lack) : '',
+              compare: describeChange(statsOf(body), statsOf(replacing(item))),
+              melts: canMelt(player, work, item.uid),
+            }
+          }),
+      )
+    treePanel.show({ tree: work.tree, dna: draftDna(player, work) })
     panel.show({
+      mode,
+      dna: draftDna(player, work),
       body,
       stats: statsOf(body),
       tab,
-      offers,
+      offers: offers.map((offer) => {
+        const lack = lackOf(offer)
+        return { offer, lack: Object.keys(lack).length ? lackText(lack) : '' }
+      }),
       selected: own ? { offer: { part: own.part, item: itemOf(own.item) }, turns: turns(own), change } : null,
       problem: error ? TEXT.problems[error](body.parts.length - BALANCE.basePartLimit - player.level) : null,
+      solvable: error === 'falta-requisito',
       canUndo: history.canUndo,
       canRedo: history.canRedo,
     })
+    if (mode !== 'corpo') return
     if (laid !== body) {
       const focused = spots.find((s) => s.el === document.activeElement)?.uid
       layoutSpots()
@@ -277,13 +370,17 @@ export function openEditor({ root, renderer, player, onLeave, onTest }: EditorDe
     const at = spotPoint(now, own.at)
     const a = own.at.on === 'edge' ? edgeNormal(now, own.at.angle) + own.rot : Math.PI / 4
     const far = HANDLE * own.scale
-    move(panel.handle, toScreen({ x: at.x + Math.cos(a) * far, y: at.y + Math.sin(a) * far }))
+    // Num corpo comprido a alça sairia da tela.
+    const r = panel.stage.getBoundingClientRect()
+    const p = toScreen({ x: at.x + Math.cos(a) * far, y: at.y + Math.sin(a) * far })
+    move(panel.handle, { x: clamp(p.x, r.left + 22, r.right - 22), y: clamp(p.y, r.top + 22, r.bottom - 22) })
   }
 
   function leave() {
-    if (validateBuild(player, body).length) return
+    const next = settle(player, work)
+    if (validateBuild(next, body, before).length) return
     close()
-    onLeave(body)
+    onLeave(next)
   }
   function close() {
     drag.dispose()
@@ -293,6 +390,8 @@ export function openEditor({ root, renderer, player, onLeave, onTest }: EditorDe
   refresh()
   return {
     draw(seconds: number) {
+      // As outras telas cobrem a criatura.
+      if (mode !== 'corpo') return
       const { x, y, width, height } = panel.stage.getBoundingClientRect()
       follow()
       renderer.drawEditor({ body: shown(), items: player.items, loose, area: { x, y, w: width, h: height } }, seconds)
@@ -300,6 +399,8 @@ export function openEditor({ root, renderer, player, onLeave, onTest }: EditorDe
     /** Botão voltar: solta o que estiver na mão, depois tira a escolha, depois sai. */
     back() {
       if (drag.active) return drag.cancel()
+      if (mode === 'arvore' && treePanel.back()) return
+      if (mode !== 'corpo') return show('corpo')
       if (selected === null) return leave()
       selected = null
       refresh()
@@ -309,7 +410,10 @@ export function openEditor({ root, renderer, player, onLeave, onTest }: EditorDe
       panel.layer.hidden = !on
       if (on) refresh()
     },
-    interrupt: drag.cancel,
+    interrupt() {
+      drag.cancel()
+      treePanel.interrupt()
+    },
     close,
   }
 }

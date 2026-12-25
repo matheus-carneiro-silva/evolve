@@ -3,11 +3,13 @@ import { BONUSES } from '../content/bonuses'
 import { PARTS } from '../content/parts'
 import { SPECIES } from '../content/species'
 import { edgePoint, isPaired } from './body'
+import { effectsOf } from './tree'
 import type {
   Creature,
   FoodKind,
   Item,
   Mouth,
+  PartId,
   PlacedPart,
   PlayerState,
   RuleId,
@@ -22,8 +24,8 @@ import { clamp } from './vec'
 export type Build = Pick<PlayerState, 'body' | 'items' | 'tree'>
 
 /** Peças de nado rendem inteiras atrás e metade dos lados e na frente. */
-const placement = (p: PlacedPart) =>
-  PARTS[p.part].bestBehind && p.at.on === 'edge' && Math.cos(p.at.angle) > -0.5 ? 0.5 : 1
+const placement = (p: PlacedPart, free: boolean) =>
+  !free && PARTS[p.part].bestBehind && p.at.on === 'edge' && Math.cos(p.at.angle) > -0.5 ? 0.5 : 1
 
 /** Bônus do item usado nesta peça. Um bônus que deixou de existir não faz nada. */
 function bonusesOf(p: PlacedPart, items: Item[]) {
@@ -38,35 +40,48 @@ function bonusesOf(p: PlacedPart, items: Item[]) {
   return { of: (stat: StatId) => totals[stat] ?? 0, rules }
 }
 
+/** Soma das passivas, para o corpo todo ou só para uma peça. */
+function passivesOf(tree: string[]) {
+  const effects = effectsOf(tree)
+  return {
+    of: (stat: StatId, part?: PartId) =>
+      effects.reduce((sum, e) => sum + ('stat' in e && e.stat === stat && e.part === part ? e.percent : 0), 0),
+    rules: effects.flatMap((e) => ('rule' in e ? [e] : [])),
+  }
+}
+
 /** Transforma corpo, itens e passivas nos números que a simulação usa. */
-export function deriveStats({ body, items }: Build): Stats {
+export function deriveStats({ body, items, tree }: Build): Stats {
+  const passives = passivesOf(tree)
   const sum = {
-    velocidade: (body.length - 1) * BALANCE.lengthSpeed,
-    giro: (body.length - 1) * BALANCE.lengthTurn,
-    visao: 0,
+    velocidade: (body.length - 1) * BALANCE.lengthSpeed + passives.of('velocidade'),
+    giro: (body.length - 1) * BALANCE.lengthTurn + passives.of('giro'),
+    visao: passives.of('visao'),
   }
   const mouths: Mouth[] = []
-  const rules = new Set<RuleId>()
+  const rules = new Set<RuleId>(passives.rules.flatMap((r) => (r.part ? [] : [r.rule])))
   let jet: Stats['jet'] = null
   for (const p of body.parts) {
     const def = PARTS[p.part]
     const bonus = bonusesOf(p, items)
     for (const rule of bonus.rules) rules.add(rule)
     for (const stat of ['velocidade', 'giro', 'visao'] as const) sum[stat] += bonus.of(stat)
-    for (const e of def.effects) sum[e.stat] += e.percent * p.scale * placement(p)
+    for (const e of def.effects) sum[e.stat] += e.percent * p.scale * placement(p, rules.has('cauda-livre')) * (1 + passives.of(e.stat, p.part))
     if (p.part === 'jato')
       jet = {
-        seconds: BALANCE.jetSeconds * p.scale * (1 + bonus.of('duracaoJato')),
-        recharge: BALANCE.jetRecharge * (1 + bonus.of('recargaJato')),
+        seconds: BALANCE.jetSeconds * p.scale * (1 + bonus.of('duracaoJato') + passives.of('duracaoJato')),
+        recharge: BALANCE.jetRecharge * (1 + bonus.of('recargaJato') + passives.of('recargaJato')),
       }
     if (!def.eats || p.at.on !== 'edge') continue
-    const gain = 1 + bonus.of('rendimento')
+    const more = (stat: StatId) => 1 + bonus.of(stat) + passives.of(stat) + passives.of(stat, p.part)
+    const gain = more('rendimento')
+    const pulls = bonus.rules.includes('sifao') || passives.rules.some((r) => r.rule === 'sifao' && r.part === p.part)
     for (const side of isPaired(p) ? [1, -1] : [1])
       mouths.push({
         at: edgePoint(body, p.at.angle * side),
         eats: { alga: def.eats.alga * gain, carne: def.eats.carne * gain },
-        reach: BALANCE.mouthReach * p.scale * (1 + bonus.of('alcance')),
-        pulls: bonus.rules.includes('sifao'),
+        reach: BALANCE.mouthReach * p.scale * more('alcance'),
+        pulls,
       })
   }
   const best = (kind: FoodKind) => Math.max(0, ...mouths.map((m) => m.eats[kind]))

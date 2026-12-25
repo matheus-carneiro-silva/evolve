@@ -1,13 +1,11 @@
-import type { BodyPlan } from '../core/types'
-
 const LIMIT = 50
 
-/** Corpos por que a edição passou, para desfazer e refazer. */
-export class History {
-  private list: BodyPlan[]
+/** Rascunhos por que a edição passou, para desfazer e refazer. */
+export class History<T> {
+  private list: T[]
   private now = 0
 
-  constructor(first: BodyPlan) {
+  constructor(first: T) {
     this.list = [first]
   }
 
@@ -18,16 +16,16 @@ export class History {
     return this.now < this.list.length - 1
   }
 
-  push(body: BodyPlan) {
-    this.list = [...this.list.slice(0, this.now + 1), body].slice(-LIMIT)
+  push(next: T) {
+    this.list = [...this.list.slice(0, this.now + 1), next].slice(-LIMIT)
     this.now = this.list.length - 1
   }
 
-  undo(): BodyPlan | null {
+  undo(): T | null {
     return this.canUndo ? this.list[--this.now]! : null
   }
 
-  redo(): BodyPlan | null {
+  redo(): T | null {
     return this.canRedo ? this.list[++this.now]! : null
   }
 }

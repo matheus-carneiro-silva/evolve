@@ -43,7 +43,7 @@ test('com peça guardada, ensina a chamar um par, em qualquer lugar', () => {
 test('com o jato no corpo, ensina a usar', () => {
   const w = world([jet])
   const parts = [...STARTER_BODY.parts, { uid: 9, part: 'jato' as const, at: { on: 'edge' as const, angle: 2 }, rot: 0, scale: 1, item: 1 }]
-  setBuild(w, { ...STARTER_BODY, parts })
+  setBuild(w, { body: { ...STARTER_BODY, parts } })
   expect(nextHint(w, [])).toBe('jato')
 })
 
@@ -51,4 +51,16 @@ test('engolido, nenhuma dica', () => {
   const w = world()
   w.player.alive = false
   expect(nextHint(w, [])).toBeNull()
+})
+
+test('com DNA para a primeira passiva, ensina a abrir a árvore', () => {
+  const w = world()
+  w.state.dnaEarned = 10
+  expect(nextHint(w, ['nadar', 'comer'])).toBeNull()
+  w.state.dnaEarned = 11
+  expect(nextHint(w, ['nadar', 'comer'])).toBe('arvore')
+  expect(nextHint(w, ['nadar', 'comer', 'arvore'])).toBeNull()
+  w.state.tree = ['m-c1']
+  w.state.dnaEarned = 500
+  expect(nextHint(w, ['nadar', 'comer'])).toBeNull()
 })

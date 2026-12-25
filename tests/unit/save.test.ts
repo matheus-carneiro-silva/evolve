@@ -201,3 +201,9 @@ test('jogo novo começa com filtro, olhos e cauda, sem itens', () => {
   expect(p.body.parts.map((x) => x.part)).toEqual(['filtro', 'olho', 'cauda'])
   expect(p).toMatchObject({ items: [], tree: [], growth: 0, level: 1, dnaEarned: 0, dryStreak: 0 })
 })
+
+test('árvore com nós estranhos abre com o que vale, sem perder DNA', () => {
+  const save = sample(300, 3)
+  const opened = migrate({ ...save, player: { ...save.player, dnaEarned: 300, tree: ['nao-existe', 't-c1', 't-a3', 'm-x2'] } })
+  expect(opened.player).toMatchObject({ tree: ['t-c1'], dnaEarned: 300, growth: 300 })
+})

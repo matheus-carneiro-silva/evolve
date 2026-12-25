@@ -8,7 +8,7 @@ import { FixedClock } from './core/clock'
 import { takenCysts } from './core/cysts'
 import { itemName, newPlayer } from './core/items'
 import { step } from './core/step'
-import type { BodyPlan, GameEvent, Intent, World } from './core/types'
+import type { GameEvent, Intent, PlayerState, World } from './core/types'
 import { createWorld, setBuild } from './core/world'
 import { openEditor } from './editor/editor'
 import { loadNative } from './platform/host'
@@ -181,9 +181,9 @@ async function start() {
       renderer,
       player: world.state,
       onTest: startTest,
-      onLeave(body) {
+      onLeave(next) {
         editor = null
-        setBuild(world, body)
+        setBuild(world, next)
         hud.visible(true)
         resume()
         void save()
@@ -191,9 +191,9 @@ async function start() {
     })
   }
 
-  function startTest(body: BodyPlan) {
+  function startTest(next: PlayerState) {
     waiting = world
-    world = createWorld(TANQUE, { ...world.state, body }, Date.now() | 0)
+    world = createWorld(TANQUE, next, Date.now() | 0)
     editor!.visible(false)
     hud.testing(true)
     hud.visible(true)

@@ -12,11 +12,12 @@ test.beforeEach(({ page }) => {
 const item = (uid: number, part: PartId): Item => ({ uid, part, tier: 'comum', bonuses: [], favorite: false, keep: false })
 const ITEMS = [item(1, 'nadadeira'), item(2, 'mandibula'), item(3, 'jato'), item(4, 'jato')]
 
-async function openEditor(page: Page, items = ITEMS) {
+/** Passivas que bastam para as peças comuns. */
+const TREE = ['t-c1', 't-c2', 'm-c1', 'n-c1']
+
+async function openEditor(page: Page, items = ITEMS, tree = TREE, dnaEarned = 200) {
   await newGame(page)
-  await page.evaluate((list) => {
-    window.__evolve.world().state.items = list
-  }, items)
+  await page.evaluate((more) => void Object.assign(window.__evolve.world().state, more), { items, tree, dnaEarned })
   await mate(page)
 }
 const tab = (page: Page, name: string) => page.getByRole('tab', { name }).click()
@@ -105,7 +106,7 @@ test('tocar na peça, ou usar o teclado, põe no melhor lugar', async ({ page })
 
 test('o cartão explica o que uma peça aberrante faz', async ({ page }) => {
   const tromba: Item = { ...item(9, 'tromba'), tier: 'aberrante', bonuses: [{ id: 'comprida', value: 0.3 }, { id: 'sifao', value: 1 }] }
-  await openEditor(page, [tromba])
+  await openEditor(page, [tromba], [...TREE, 'n-c2', 'n-a1', 'm-c2'])
   await tray(page, 'Tromba comprida com sifão').click()
   await expect(page.getByText(/Carne \+70%.*Puxa a comida de perto/)).toBeVisible()
 })
@@ -210,7 +211,7 @@ test('a alça gira e aumenta de uma vez', async ({ page }) => {
 
 test('cor e forma do corpo', async ({ page }) => {
   await openEditor(page)
-  await tab(page, 'Corpo')
+  await tab(page, 'Forma')
   const speed = await bar(page, 'Velocidade')
   await page.getByLabel('Comprimento').fill('1.3')
   expect(await bar(page, 'Velocidade')).toBeGreaterThan(speed)
@@ -227,7 +228,7 @@ for (const size of [{ width: 390, height: 780 }, { width: 780, height: 390 }, { 
     await openEditor(page)
     await tray(page, /Mandíbula/).click()
     await page.setViewportSize(size)
-    for (const name of ['Bocas', 'Corpo']) {
+    for (const name of ['Bocas', 'Forma']) {
       await tab(page, name)
       const bad = await page.evaluate(() =>
         [...document.querySelectorAll<HTMLElement>('.editor button, .editor input')].flatMap((el) => {
@@ -336,7 +337,7 @@ test('a dica do par some ao abrir o editor', async ({ page }) => {
 
 test('desfazer com a régua mexida pela metade mostra o corpo que será salvo', async ({ page }) => {
   await openEditor(page)
-  await tab(page, 'Corpo')
+  await tab(page, 'Forma')
   const speed = await bar(page, 'Velocidade')
   await page.getByRole('button', { name: 'Pintas' }).click()
   await page.getByLabel('Comprimento').evaluate((el: HTMLInputElement) => {
@@ -352,4 +353,95 @@ test('desfazer com a régua mexida pela metade mostra o corpo que será salvo', 
   await page.waitForTimeout(300)
   expect(await nose()).not.toBe(long)
   expect(await bar(page, 'Velocidade')).toBe(speed)
+})
+
+const mode = (page: Page, name: string) => page.getByRole('tab', { name, exact: true }).click()
+const dna = async (page: Page) => Number((await page.locator('.ed-dna').textContent())!.replace(/\D/g, ''))
+const items = (page: Page) => page.evaluate(() => window.__evolve.world().state.items.map((i) => i.uid))
+
+test('peça sem requisito diz o que falta e leva à árvore, sem ir para o corpo', async ({ page }) => {
+  await openEditor(page, ITEMS, [])
+  await tray(page, /Mandíbula.*faltam 2 de Membrana/).click()
+  await expect(page.getByRole('tab', { name: 'Árvore' })).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByText('Para usar: Mandíbula')).toBeVisible()
+  await mode(page, 'Corpo')
+  await expect(onBody(page, 'Mandíbula')).toHaveCount(0)
+})
+
+test('virar DNA soma o valor, desfazer devolve a peça, e só vale ao sair', async ({ page }) => {
+  await openEditor(page)
+  await mode(page, 'Bolsa')
+  const before = await dna(page)
+  await page.getByRole('button', { name: 'Virar DNA (+3)' }).first().click()
+  expect(await dna(page)).toBe(before + 3)
+  expect(await items(page)).toEqual([1, 2, 3, 4])
+  await page.getByRole('button', { name: 'Desfazer' }).click()
+  expect(await dna(page)).toBe(before)
+  await expect(page.locator('.bag-item')).toHaveCount(4)
+  await page.getByRole('button', { name: 'Virar DNA (+3)' }).first().click()
+  await page.getByRole('button', { name: 'Pronto' }).click()
+  await expect(page.getByRole('button', { name: 'Pausar' })).toBeVisible()
+  expect(await items(page)).toEqual([2, 3, 4])
+})
+
+test('favorita não vira DNA, e a bolsa filtra e usa a peça', async ({ page }) => {
+  await openEditor(page)
+  await mode(page, 'Bolsa')
+  await page.getByRole('button', { name: 'Favoritar Mandíbula' }).click()
+  await page.getByRole('button', { name: 'Bocas', exact: true }).click()
+  await expect(page.locator('.bag-item')).toHaveCount(1)
+  await expect(page.locator('.bag-item').getByRole('button', { name: /Virar DNA/ })).toHaveCount(0)
+  await page.locator('.bag-item').getByRole('button', { name: 'Usar' }).click()
+  await expect(onBody(page, 'Mandíbula')).not.toHaveCount(0)
+})
+
+test('bolsa vazia explica onde achar peças', async ({ page }) => {
+  await openEditor(page, [])
+  await mode(page, 'Bolsa')
+  await expect(page.getByText(/Morda as bolhas com peças dentro/)).toBeVisible()
+})
+
+for (const size of [{ width: 390, height: 780 }, { width: 780, height: 390 }, { width: 360, height: 640 }])
+  test(`bolsa e árvore em ${size.width}×${size.height}: tudo cabe e tem 44 px`, async ({ page }) => {
+    await openEditor(page, ITEMS, ['t-c1'])
+    await page.setViewportSize(size)
+    for (const name of ['Bolsa', 'Árvore']) {
+      await mode(page, name)
+      const bad = await page.evaluate(() =>
+        [...document.querySelectorAll<HTMLElement>('.editor button')].flatMap((el) => {
+          if (!el.offsetParent) return []
+          const r = el.getBoundingClientRect()
+          const below = !el.closest('.bag-list') && r.bottom > innerHeight + 0.5
+          const small = Math.min(r.width, r.height) < 43.5
+          return small || below || r.left < -0.5 || r.right > innerWidth + 0.5 ? [`${el.textContent} ${JSON.stringify(r)}`] : []
+        }),
+      )
+      expect(bad, name).toEqual([])
+    }
+    const area = (await page.locator('.tree-area').boundingBox())!
+    expect(Math.min(area.width, area.height)).toBeGreaterThan(200)
+  })
+
+test('as setas mexem na régua do corpo', async ({ page }) => {
+  await openEditor(page)
+  await tab(page, 'Forma')
+  const ruler = page.getByLabel('Comprimento')
+  const from = Number(await ruler.inputValue())
+  await ruler.focus()
+  await page.keyboard.press('ArrowRight')
+  expect(Number(await page.getByLabel('Comprimento').inputValue())).toBeGreaterThan(from)
+})
+
+test('Esc no meio de um arrasto com o mouse não põe a peça, e Enter depois de arrastar funciona', async ({ page }) => {
+  await openEditor(page)
+  const from = await center(page, tray(page, /Mandíbula/))
+  await page.mouse.move(from.x, from.y)
+  await page.mouse.down()
+  await page.mouse.move(from.x + 20, from.y, { steps: 3 })
+  await page.keyboard.press('Escape')
+  await page.mouse.up()
+  await expect(onBody(page, 'Mandíbula')).toHaveCount(0)
+  await tray(page, /Mandíbula/).focus()
+  await page.keyboard.press('Enter')
+  await expect(onBody(page, 'Mandíbula')).not.toHaveCount(0)
 })
