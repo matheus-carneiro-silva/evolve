@@ -73,6 +73,10 @@ export function createHud(root: HTMLElement, on: { pause(): void; ability(): voi
     get busy() {
       return notice.classList.contains('on')
     },
+    hush() {
+      clearTimeout(timer)
+      notice.classList.remove('on')
+    },
     notice(text: string, seconds = 7) {
       notice.textContent = text
       notice.classList.add('on')

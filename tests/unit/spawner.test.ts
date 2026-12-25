@@ -1,3 +1,5 @@
+import { GOTA } from '../../src/content/maps/gota'
+import type { Intent, World } from '../../src/core/types'
 import { expect, test } from 'vitest'
 import { viewRadius } from '../../src/core/growth'
 import { canEngulf } from '../../src/core/growth'
@@ -77,4 +79,20 @@ test('o gigante desiste: fugir em linha reta sempre salva', () => {
   w.player.pos = { x: -50, y: 0 }
   put(w, 'bocarra', { x: -58, y: 0 }, 3.6, 0)
   expect(run(w, 20, EAST).filter((e) => e.type === 'playerDied')).toEqual([])
+})
+
+test.each([1, 2, 3])('na área calma, no nível %i, as presas continuam aparecendo depois de minutos', (level) => {
+  const w = newWorld({ level, growth: [0, 60, 160][level - 1]! }, GOTA)
+  const around = (s: World): Intent => {
+    const a = s.tick / 200
+    const goal = { x: -92 + 9 * Math.cos(a), y: 9 * Math.sin(a) }
+    const [dx, dy] = [goal.x - s.player.pos.x, goal.y - s.player.pos.y]
+    const d = Math.hypot(dx, dy) || 1
+    return { dir: { x: dx / d, y: dy / d }, ability: false }
+  }
+  run(w, 90, around)
+  for (let i = 0; i < 6; i++) {
+    run(w, 10, around)
+    expect(w.npcs.filter((c) => c.species !== 'bocarra').length).toBeGreaterThanOrEqual(5)
+  }
 })

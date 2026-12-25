@@ -72,17 +72,22 @@ function spawnCreature(world: World, view: number) {
   const giant =
     world.tick >= BALANCE.giantGraceSeconds * STEPS_PER_SECOND &&
     !world.npcs.some((c) => SPECIES[c.species].role === 'gigante')
-  // O gigante tem lugar garantido, mesmo com a água cheia de presas.
-  const room = giant ? BALANCE.maxCreatures : spawnTarget(world)
-  if (world.npcs.length >= room) return
-  const [species, radius] = giant ? (['bocarra', SPECIES.bocarra.radius[0]] as const) : pickPrey(world)
+  // O gigante tem lugar garantido, mesmo com a água cheia de presas. Onde ele não cabe, vem uma presa.
+  if (giant && world.npcs.length < BALANCE.maxCreatures && place(world, view, 'bocarra', SPECIES.bocarra.radius[0])) return
+  if (world.npcs.length < spawnTarget(world)) place(world, view, ...pickPrey(world))
+}
+
+/** Põe a criatura fora da tela, se o lugar sorteado servir. */
+function place(world: World, view: number, species: SpeciesId, radius: number): boolean {
+  const giant = SPECIES[species].role === 'gigante'
   const hidden = view * 1.05 + radius * 1.3
   const at =
     (giant ? null : crowdPoint(world, hidden)) ??
     ringPoint(world, hidden, Math.max(view * BALANCE.spawnViews, view + radius * 3))
-  if (!at || !isOpenWater(world, at, radius * 1.3)) return
-  if (giant && (inCalm(world, at, radius) || world.map.nests.some((n) => dist(n.at, at) < n.radius + radius * 2))) return
+  if (!at || !isOpenWater(world, at, radius * 1.3)) return false
+  if (giant && (inCalm(world, at, radius) || world.map.nests.some((n) => dist(n.at, at) < n.radius + radius * 2))) return false
   world.npcs.push(makeNpc(world, species, at, radius, between(world.rng, -Math.PI, Math.PI)))
+  return true
 }
 
 /** Presa que caiba na boca do jogador, entre as espécies que têm esse tamanho. */

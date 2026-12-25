@@ -163,6 +163,7 @@ async function start() {
     if (screen !== 'jogo' || !world.inNest || !world.player.alive) return
     screen = 'editor'
     input.reset()
+    hud.hush()
     hud.visible(false)
     editor = openEditor({
       root,
@@ -194,6 +195,7 @@ async function start() {
     world = waiting!
     waiting = null
     hud.testing(false)
+    hud.hush()
     hud.visible(false)
     editor!.visible(true)
     screen = 'editor'

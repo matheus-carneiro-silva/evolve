@@ -9,7 +9,8 @@ export interface DragTarget {
   cancel(): void
 }
 
-const SLOP = 7
+/** Quanto andar antes de virar arrasto. O dedo treme mais que o mouse. */
+const SLOP = { mouse: 7, touch: 12 }
 
 /** Um arrasto por vez. Qualquer interrupção cancela, sem deixar nada pela metade. */
 export function createDrag(win: Window = window) {
@@ -25,7 +26,7 @@ export function createDrag(win: Window = window) {
     if (!now || e.pointerId !== now.id) return
     const [dx, dy] = [Math.abs(e.clientX - now.from.x), Math.abs(e.clientY - now.from.y)]
     if (!now.started) {
-      if (Math.max(dx, dy) < SLOP) return
+      if (Math.max(dx, dy) < (now.touch ? SLOP.touch : SLOP.mouse)) return
       const { scrolls } = now.target
       if (now.touch && scrolls && (scrolls === 'x' ? dx > dy : dy > dx)) return
       now.started = true

@@ -29,6 +29,8 @@ export interface EditorDeps {
 
 /** Quanto a peça aparece acima do dedo, para ele não a esconder. */
 const LIFT = 48
+/** Distância, em pixels, para arrancar uma peça do corpo. */
+const PULL = 64
 const HANDLE = 0.95
 const STEP_TURN = Math.PI / 12
 
@@ -60,7 +62,7 @@ export function openEditor({ root, renderer, player, onLeave, onTest }: EditorDe
         if (next === 'corpo') selected = null
         refresh()
       },
-      offerDown: (e, offer) => drag.begin(e, carry(offer, null)),
+      offerDown: (e, offer) => drag.begin(e, carry(offer)),
       offerTap(offer) {
         if (!drag.swallow()) commit(place(body, offer, bestSpot(body, offer.part)), 'new')
       },
@@ -114,6 +116,7 @@ export function openEditor({ root, renderer, player, onLeave, onTest }: EditorDe
   function travel(to: BodyPlan | null) {
     if (!to) return
     drag.cancel()
+    draft = loose = null
     body = to
     change = ''
     if (!body.parts.some((p) => p.uid === selected)) selected = null
@@ -139,16 +142,30 @@ export function openEditor({ root, renderer, player, onLeave, onTest }: EditorDe
     refresh()
   }
 
-  /** Leva uma peça da bandeja (`uid` nulo) ou uma que já está no corpo. */
-  function carry(offer: Offer, uid: number | null) {
+  /** Leva uma peça da bandeja ou uma que já está no corpo (`held`). */
+  function carry(offer: Offer, held?: { uid: number; side: number; from: Vec2 }) {
+    const uid = held?.uid ?? null
     const base = uid === null ? body : apply(body, { do: 'tirar', uid })
     let landed: BodyPlan | null = null
     return {
       ...(uid === null ? { scrolls: innerWidth > innerHeight ? ('y' as const) : ('x' as const) } : {}),
       move(px: Vec2, touch: boolean) {
-        const point = camera().toBody({ x: px.x, y: px.y - (touch ? LIFT : 0) })
+        const { toBody, toScreen } = camera()
+        const lift = { x: 0, y: touch ? -LIFT : 0 }
+        // A peça do corpo sai de onde está, sem pular para cima do dedo.
+        const moved = held ? Math.hypot(px.x - held.from.x, px.y - held.from.y) : Infinity
+        if (held) {
+          const spot = spotPoint(body, body.parts.find((p) => p.uid === held.uid)!.at)
+          const start = toScreen({ x: spot.x, y: spot.y * held.side })
+          const stay = Math.max(0, 1 - moved / PULL)
+          lift.x = (start.x - held.from.x) * stay
+          lift.y = lift.y * (1 - stay) + (start.y - held.from.y) * stay
+        }
+        const point = toBody({ x: px.x + lift.x, y: px.y + lift.y })
         const at = snap(body, offer.part, point)
         landed = at && (uid === null ? place(body, offer, at) : apply(body, { do: 'mover', uid, at } satisfies EditAction))
+        // Solta perto de onde estava, ela fica: só um puxão de verdade tira.
+        if (!landed && moved < PULL) landed = body
         loose = landed ? null : { part: offer.part, tier: offer.item?.tier ?? 'comum', point }
         preview(landed ?? base)
       },
@@ -200,7 +217,7 @@ export function openEditor({ root, renderer, player, onLeave, onTest }: EditorDe
       (isPaired(p) ? [1, -1] : [1]).map((side) => {
         const offer = { part: p.part, item: itemOf(p.item) }
         const el = h('button', { type: 'button', ariaLabel: PARTS[p.part].name, tabIndex: side > 0 ? 0 : -1 })
-        el.onpointerdown = (e) => drag.begin(e, carry(offer, p.uid))
+        el.onpointerdown = (e) => drag.begin(e, carry(offer, { uid: p.uid, side, from: { x: e.clientX, y: e.clientY } }))
         el.onclick = () => {
           if (drag.swallow()) return
           if (selected !== p.uid) change = ''

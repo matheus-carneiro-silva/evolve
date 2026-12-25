@@ -284,3 +284,62 @@ test('dois toques rápidos em Continuar abrem um jogo só', async ({ page }) => 
   expect(worlds).toBe(1)
   await expect(page.getByRole('button', { name: 'Pausar' })).toBeVisible()
 })
+
+/** Toque de verdade, pelo navegador, e não eventos fabricados. */
+async function realTouch(page: Page, points: { x: number; y: number }[]) {
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true })
+  const [first, ...rest] = points
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [first!] })
+  for (const p of rest) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [p] })
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+}
+
+for (const [dx, dy] of [[0, 9], [9, 0], [0, -9], [16, 16], [-30, 0]] as const)
+  test(`toque tremido (${dx}, ${dy}) numa peça do corpo não a arranca`, async ({ page }) => {
+    await openEditor(page)
+    const at = await center(page, onBody(page, 'Filtro'))
+    await realTouch(page, [at, { x: at.x + dx / 2, y: at.y + dy / 2 }, { x: at.x + dx, y: at.y + dy }])
+    await page.waitForTimeout(200)
+    await expect(onBody(page, 'Filtro')).not.toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Pronto' })).toBeEnabled()
+  })
+
+test('com o dedo, puxar a peça para longe ainda a tira', async ({ page }) => {
+  await openEditor(page)
+  const at = await center(page, onBody(page, 'Cauda'))
+  const steps = Array.from({ length: 8 }, (_, i) => ({ x: at.x - i * 24, y: at.y }))
+  await realTouch(page, steps)
+  await expect(onBody(page, 'Cauda')).toHaveCount(0)
+})
+
+test('a dica do ninho some ao abrir o editor', async ({ page }) => {
+  await newGame(page)
+  await page.evaluate((list) => {
+    window.__evolve.world().state.items = list
+  }, ITEMS)
+  await expect(page.locator('.notice.on')).toContainText('Toque em Evoluir', { timeout: 30_000 })
+  await page.getByRole('button', { name: 'Evoluir' }).click()
+  await page.getByRole('button', { name: 'Pronto' }).waitFor()
+  await expect(page.locator('.notice.on')).toHaveCount(0, { timeout: 1000 })
+})
+
+test('desfazer com a régua mexida pela metade mostra o corpo que será salvo', async ({ page }) => {
+  await openEditor(page)
+  await tab(page, 'Corpo')
+  const speed = await bar(page, 'Velocidade')
+  await page.getByRole('button', { name: 'Pintas' }).click()
+  await page.getByLabel('Comprimento').evaluate((el: HTMLInputElement) => {
+    el.value = '1.3'
+    el.dispatchEvent(new Event('input'))
+  })
+  expect(await bar(page, 'Velocidade')).toBeGreaterThan(speed)
+  // Os botões acompanham o corpo desenhado.
+  const nose = () => page.locator('.ed-spots button').first().evaluate((el: HTMLElement) => el.style.transform)
+  await page.waitForTimeout(300)
+  const long = await nose()
+  await page.getByRole('button', { name: 'Desfazer' }).click()
+  await page.waitForTimeout(300)
+  expect(await nose()).not.toBe(long)
+  expect(await bar(page, 'Velocidade')).toBe(speed)
+})
