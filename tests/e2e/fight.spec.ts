@@ -9,7 +9,8 @@ test('levar dano baixa a vida na tela; vencer o Bolhão sobe ao nível 6 e fica 
     const w = window.__evolve.world()
     Object.assign(w.state, { level: 5, growth: 600, dnaEarned: 200 })
     w.player.hp = 40
-    w.player.hurtAt = w.tick
+    // Sem se recuperar enquanto o teste olha.
+    w.player.hurtAt = w.tick + 1e6
   })
   await expect(page.getByText('Nível 5 (máx.)')).toBeVisible()
   await expect(life).toHaveAttribute('aria-valuenow', /^4\d$/)

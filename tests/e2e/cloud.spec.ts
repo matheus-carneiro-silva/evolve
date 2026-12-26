@@ -73,6 +73,9 @@ test('criar o código num aparelho, continuar em outro e escolher quando os dois
   await a.getByRole('button', { name: 'Salvar e sair' }).click()
 
   // Quando só o outro mudou, não há pergunta: o jogo continua de onde ele parou.
+  // Fechar antes de o envio terminar deixaria mudança dos dois lados.
+  await cloud(a)
+  await expect(a.getByText('Tudo guardado.')).toBeVisible()
   await a.close()
   await b.reload()
   await b.getByRole('button', { name: /^Continuar.*Nível 2/ }).click()
