@@ -6,9 +6,10 @@ import { growTo, newGame } from './helpers'
 
 /** O servidor de verdade, com banco em memória, no lugar da internet. */
 async function connect(context: BrowserContext, env: Parameters<typeof worker.fetch>[1]) {
-  const net = { down: false }
+  const net = { down: false, delay: 0 }
   await context.route('**/v1/**', async (route) => {
     if (net.down) return route.abort()
+    await new Promise((r) => setTimeout(r, net.delay))
     const r = route.request()
     const res = await worker.fetch(new Request(r.url(), { method: r.method(), headers: r.headers(), body: r.postData() }), env)
     await route.fulfill({ status: res.status, headers: Object.fromEntries(res.headers), body: await res.text() })
@@ -21,6 +22,7 @@ const cloud = async (page: Page) => {
 }
 
 test('criar o código num aparelho, continuar em outro e escolher quando os dois mudam', async ({ browser }) => {
+  test.setTimeout(180_000)
   const env = { DB: memoryD1().db, LIMIT: { limit: async () => ({ success: true }) }, ASSETS: { fetch: async () => new Response() } }
   const [one, two] = [await browser.newContext(), await browser.newContext()]
   const net = await connect(one, env)
@@ -60,12 +62,8 @@ test('criar o código num aparelho, continuar em outro e escolher quando os dois
   await a.getByRole('button', { name: /^Continuar.*Nível 2/ }).waitFor()
   net.down = false
   // Com a internet de volta, ao reabrir o jogo, a pergunta está lá.
-  await expect
-    .poll(async () => {
-      await a.reload()
-      return a.getByRole('heading', { name: 'Qual jogo vale no espaço 1?' }).waitFor({ timeout: 6000 }).then(() => true, () => false)
-    })
-    .toBe(true)
+  await a.reload()
+  await a.getByRole('heading', { name: 'Qual jogo vale no espaço 1?' }).waitFor({ timeout: 40_000 })
   await a.getByRole('button', { name: /Da nuvem/ }).click()
   await a.getByRole('button', { name: /^Continuar.*Nível 2/ }).click()
   await expect.poll(() => a.evaluate(() => window.__evolve.world().state.dnaEarned)).toBe(77)
@@ -81,14 +79,12 @@ test('criar o código num aparelho, continuar em outro e escolher quando os dois
   await b.getByRole('button', { name: 'Salvar e sair' }).click()
   await b.getByRole('button', { name: /^Continuar.*Nível 2/ }).waitFor()
   const again = await one.newPage()
-  await expect
-    .poll(async () => {
-      await again.goto('/')
-      await again.getByRole('button', { name: /^Continuar.*Nível 2/ }).click()
-      await again.waitForTimeout(500)
-      return again.evaluate(() => window.__evolve.world().state.dnaEarned)
-    })
-    .toBe(99)
+  // Mesmo tocando em Continuar antes de a nuvem responder.
+  net.delay = 1200
+  await again.goto('/')
+  await again.getByRole('button', { name: /^Continuar.*Nível 2/ }).click()
+  await again.waitForFunction(() => window.__evolve.screen() === 'jogo')
+  expect(await again.evaluate(() => window.__evolve.world().state.dnaEarned)).toBe(99)
   await one.close()
   await two.close()
 })

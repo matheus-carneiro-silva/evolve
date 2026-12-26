@@ -166,11 +166,12 @@ async function start() {
     if (conflict && screen === 'inicio' && menus.atHome()) menus.conflict(conflict, () => menus.home(slots, apkLink))
   }
 
+  /** A última procura na nuvem pelo que mudou em outro aparelho: a primeira acontece ao abrir. */
+  let looking: Promise<unknown> = Promise.resolve()
   let lookedAt = -Infinity
-  /** Procura na nuvem o que mudou em outro aparelho. */
-  const look = () => {
+  const look = (how: 'open' | 'refresh' = 'refresh') => {
     lookedAt = performance.now()
-    return cloud?.refresh().catch(() => {})
+    return (looking = cloud?.[how]().catch(() => {}) ?? looking)
   }
 
   async function play(slot: Slot, fresh: boolean) {
@@ -178,7 +179,12 @@ async function start() {
     if (screen !== 'inicio') return
     screen = 'carregando'
     // Quem jogou em outro aparelho continua de lá, se a nuvem responder logo.
-    if (!fresh && cloud?.code() && performance.now() - lookedAt > 20_000) await Promise.race([look(), new Promise((r) => setTimeout(r, 2500))])
+    if (!fresh && cloud) {
+      if (cloud.code() && performance.now() - lookedAt > 20_000) void look()
+      const patience = setTimeout(() => hud.notice(TEXT.cloudWait, 2), 300)
+      await Promise.race([looking, new Promise((r) => setTimeout(r, 2500))])
+      clearTimeout(patience)
+    }
     // Só agora: um espaço aberto não recebe o que vem da nuvem.
     cloud?.playing(slot)
     const loaded = fresh ? null : await store.load(slot).catch(() => null)
@@ -387,7 +393,7 @@ async function start() {
   }
   createLifecycle({ pause: away, resume: () => {
     audio.resume()
-    if (screen === 'inicio') void look()?.then(() => void (screen === 'inicio' && menus.atHome() && home(true)))
+    if (screen === 'inicio') void look().then(() => void (screen === 'inicio' && menus.atHome() && home(true)))
   } })
 
   let last = performance.now()
@@ -434,10 +440,11 @@ async function start() {
 
   if (import.meta.env.MODE === 'test')
     Object.assign(window, { __evolve: { world: () => world, screen: () => screen } })
-  await home()
+  // Antes da tela inicial: quem toca em Continuar na hora já espera por esta procura.
+  const opened = look('open')
+  void home()
   frame()
-  lookedAt = performance.now()
-  void cloud?.open().then(() => {
+  void opened.then(() => {
     if (screen === 'inicio' && menus.atHome()) void home(true)
   })
 }

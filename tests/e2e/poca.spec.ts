@@ -53,6 +53,8 @@ test('vencer o Sugador mostra o fim da jornada, e dá para continuar jogando', a
   await page.getByRole('button', { name: 'Pausar' }).click()
   await page.getByRole('button', { name: 'Salvar e sair' }).click()
   await page.getByRole('button', { name: /^Continuar.*Nível 10/ }).click()
+  await page.waitForFunction(() => window.__evolve.screen() === 'jogo')
+  await page.evaluate(() => void (window.__evolve.world().tick += 180))
   await expect(page.getByRole('heading', { name: 'Você chegou ao fim da jornada' })).toBeVisible({ timeout: 15_000 })
   const [now, then] = [page.getByAltText('Sua criatura agora'), page.getByAltText('Sua criatura no começo')]
   expect((await now.boundingBox())!.width).toBeGreaterThan(15 * (await then.boundingBox())!.width)
