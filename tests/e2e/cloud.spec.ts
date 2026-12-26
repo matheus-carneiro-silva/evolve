@@ -6,12 +6,13 @@ import { growTo, newGame } from './helpers'
 
 /** O servidor de verdade, com banco em memória, no lugar da internet. */
 async function connect(context: BrowserContext, env: Parameters<typeof worker.fetch>[1]) {
-  const net = { down: false, delay: 0 }
+  const net = { down: false, delay: 0, last: 0 }
   await context.route('**/v1/**', async (route) => {
     if (net.down) return route.abort()
     await new Promise((r) => setTimeout(r, net.delay))
     const r = route.request()
     const res = await worker.fetch(new Request(r.url(), { method: r.method(), headers: r.headers(), body: r.postData() }), env)
+    if (r.method() === 'PUT' && res.ok) net.last = (r.postDataJSON() as { data: { player: { dnaEarned: number } } }).data.player.dnaEarned
     await route.fulfill({ status: res.status, headers: Object.fromEntries(res.headers), body: await res.text() })
   })
   return net
@@ -26,7 +27,7 @@ test('criar o código num aparelho, continuar em outro e escolher quando os dois
   const env = { DB: memoryD1().db, LIMIT: { limit: async () => ({ success: true }) }, ASSETS: { fetch: async () => new Response() } }
   const [one, two] = [await browser.newContext(), await browser.newContext()]
   const net = await connect(one, env)
-  await connect(two, env)
+  const other = await connect(two, env)
   const [a, b] = [await one.newPage(), await two.newPage()]
 
   await newGame(a)
@@ -54,6 +55,7 @@ test('criar o código num aparelho, continuar em outro e escolher quando os dois
 
   // Este aparelho joga sem internet: agora os dois mudaram.
   net.down = true
+  await expect.poll(() => other.last).toBe(77)
   await a.getByRole('button', { name: 'Voltar' }).click()
   await a.getByRole('button', { name: 'Voltar' }).click()
   await a.getByRole('button', { name: /^Continuar.*Nível 2/ }).click()
@@ -78,9 +80,10 @@ test('criar o código num aparelho, continuar em outro e escolher quando os dois
   await b.getByRole('button', { name: 'Pausar' }).click()
   await b.getByRole('button', { name: 'Salvar e sair' }).click()
   await b.getByRole('button', { name: /^Continuar.*Nível 2/ }).waitFor()
+  await expect.poll(() => other.last).toBe(99)
   const again = await one.newPage()
   // Mesmo tocando em Continuar antes de a nuvem responder.
-  net.delay = 1200
+  net.delay = 500
   await again.goto('/')
   await again.getByRole('button', { name: /^Continuar.*Nível 2/ }).click()
   await again.waitForFunction(() => window.__evolve.screen() === 'jogo')

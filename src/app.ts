@@ -174,6 +174,11 @@ async function start() {
     return (looking = cloud?.[how]().catch(() => {}) ?? looking)
   }
 
+  /** Uns 2,5 s, em pedaços: um aparelho travado preparando os gráficos não gasta a espera toda de uma vez. */
+  async function enough() {
+    for (let i = 0; i < 10; i++) await new Promise((r) => setTimeout(r, 250))
+  }
+
   async function play(slot: Slot, fresh: boolean) {
     // Toques repetidos enquanto carrega não abrem o jogo de novo.
     if (screen !== 'inicio') return
@@ -182,7 +187,7 @@ async function start() {
     if (!fresh && cloud) {
       if (cloud.code() && performance.now() - lookedAt > 20_000) void look()
       const patience = setTimeout(() => hud.notice(TEXT.cloudWait, 2), 300)
-      await Promise.race([looking, new Promise((r) => setTimeout(r, 2500))])
+      await Promise.race([looking, enough()])
       clearTimeout(patience)
     }
     // Só agora: um espaço aberto não recebe o que vem da nuvem.
